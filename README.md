@@ -50,6 +50,14 @@ Example pattern override:
 }
 ```
 
+## Prices
+
+`.github/workflows/prices.yml` runs every 15 minutes: `tools/lowest-bin.mjs` reads every page of
+Hypixel's public auction list (no API key), keeps the lowest Buy It Now price per item and uploads
+`lowest_bin.json` to the release `prices` (never marked latest). The mod's price tooltips read it
+from `releases/download/prices/lowest_bin.json`. Price keys are explained in the script. Run it by
+hand with `npm run lowest-bin` (writes `dist/lowest_bin.json`).
+
 ## Changing a schema
 
 Adding an optional field: edit the schema in place. Anything else (renaming, removing, changing

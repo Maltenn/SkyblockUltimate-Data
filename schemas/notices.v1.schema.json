@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skyblockultimate.invalid/schemas/notices.v1.schema.json",
+  "title": "Notices, version 1",
+  "description": "Short plain-text notices shown in the mod (for example: update required, a feature is switched off). No links and no formatting, so a notice can never be used to send players somewhere.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "notices"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema": { "const": 1 },
+    "notices": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "severity", "title", "text"],
+        "properties": {
+          "id": { "$ref": "common.schema.json#/$defs/id" },
+          "severity": { "enum": ["info", "warning", "critical"] },
+          "title": { "$ref": "common.schema.json#/$defs/plainText", "type": "string", "maxLength": 80 },
+          "text": { "$ref": "common.schema.json#/$defs/plainText" },
+          "modVersions": { "$ref": "common.schema.json#/$defs/modVersions" },
+          "expires": { "$ref": "common.schema.json#/$defs/date" }
+        }
+      }
+    }
+  }
+}

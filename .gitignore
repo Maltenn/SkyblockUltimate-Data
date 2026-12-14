@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# The signing key never enters git. It lives in the GitHub secret SBU_DATA_SIGNING_KEY.
+*.key
+*.pem

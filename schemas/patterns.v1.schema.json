@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skyblockultimate.invalid/schemas/patterns.v1.schema.json",
+  "title": "Text pattern overrides, version 1",
+  "description": "Replacement regular expressions for text patterns the mod declares in code, keyed by the pattern's key. Used when Hypixel changes a message's wording.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "overrides"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema": {
+      "const": 1
+    },
+    "overrides": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "regex",
+          "groups",
+          "examples",
+          "reason"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "regex": {
+            "description": "Java regular expression that must match the whole plain text (no colour codes). Must keep the declared pattern's named groups.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "groups": {
+            "description": "The named groups of regex, in any order. Must equal the declared pattern's named groups, so the code reading them keeps working.",
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9]{0,31}$"
+            }
+          },
+          "examples": {
+            "description": "Real lines, copied from the game, that the new expression must match. They replace the examples in the mod's code.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            }
+          },
+          "modVersions": {
+            "$ref": "common.schema.json#/$defs/modVersions"
+          },
+          "reason": {
+            "$ref": "common.schema.json#/$defs/reason"
+          }
+        }
+      }
+    }
+  }
+}

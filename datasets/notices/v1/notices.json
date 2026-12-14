@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../schemas/notices.v1.schema.json",
+  "schema": 1,
+  "notices": []
+}

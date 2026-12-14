@@ -1,0 +1,48 @@
+# Publishes the data after every change on main: validate, build, sign, and create a GitHub
+# release "data-<sequence>" marked latest. The mod reads
+#   https://github.com/<owner>/SkyblockUltimate-Data/releases/latest/download/index.json
+# Needs the repository secret SBU_DATA_SIGNING_KEY (see README). Refuses to publish unsigned.
+name: publish
+on:
+  push:
+    branches: [main]
+    paths: ['datasets/**', 'schemas/**']
+  workflow_dispatch:
+concurrency:
+  group: publish
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run validate
+      - name: Check the signing key is set
+        env:
+          SBU_DATA_SIGNING_KEY: ${{ secrets.SBU_DATA_SIGNING_KEY }}
+        run: |
+          if [ -z "$SBU_DATA_SIGNING_KEY" ]; then
+            echo "::error::Secret SBU_DATA_SIGNING_KEY is not set; not publishing unsigned data."
+            exit 1
+          fi
+      - name: Build and sign
+        env:
+          SBU_DATA_SIGNING_KEY: ${{ secrets.SBU_DATA_SIGNING_KEY }}
+        # The sequence is the number of commits on main: it only grows, which lets the mod refuse
+        # an older index (rollback). Never force-push main.
+        run: node tools/build.mjs --sequence "$(git rev-list --count HEAD)" --commit "$GITHUB_SHA"
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          seq="$(git rev-list --count HEAD)"
+          gh release create "data-$seq" dist/index.json dist/index.json.sig dist/bundle.json.gz \
+            --title "Data $seq" --notes "Data from commit $GITHUB_SHA" --latest

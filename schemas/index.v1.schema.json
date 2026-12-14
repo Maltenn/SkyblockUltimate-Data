@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skyblockultimate.invalid/schemas/index.v1.schema.json",
+  "title": "Published index, version 1",
+  "description": "Written by tools/build.mjs for each release. Signed (index.json.sig). Tells the mod which bundle is current.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "sequence", "published", "commit", "bundle", "datasets"],
+  "properties": {
+    "format": { "const": 1 },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "published": { "type": "string" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$|^local$" },
+    "bundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "sha256", "size"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z0-9.-]{1,64}$" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "size": { "type": "integer", "minimum": 1, "maximum": 8388608 }
+      }
+    },
+    "datasets": {
+      "description": "Data set name to the schema versions in the bundle.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

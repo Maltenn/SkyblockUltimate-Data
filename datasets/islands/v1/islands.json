@@ -1,0 +1,254 @@
+{
+  "$schema": "../../../schemas/islands.v1.schema.json",
+  "schema": 1,
+  "islands": [
+    {
+      "id": "private_island",
+      "name": "Private Island",
+      "modes": [
+        "dynamic"
+      ],
+      "warp": "home",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "hub",
+      "name": "Hub",
+      "modes": [
+        "hub"
+      ],
+      "areas": [
+        "Village",
+        "Forest",
+        "Farm",
+        "Graveyard",
+        "Mountain",
+        "Wizard Tower",
+        "Fishing Outpost",
+        "Wilderness",
+        "Ruins",
+        "Carnival",
+        "Museum",
+        "Community Center"
+      ],
+      "warp": "hub",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording. Areas from the community wiki Hub page (docs/game/islands-events-mayors.md); the Hub was rebuilt 2026-02-24, so area names need a live check."
+    },
+    {
+      "id": "garden",
+      "name": "The Garden",
+      "modes": [
+        "garden"
+      ],
+      "warp": "garden",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "farming_islands",
+      "name": "The Farming Islands",
+      "modes": [
+        "farming_1"
+      ],
+      "warp": "barn",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "the_park",
+      "name": "The Park",
+      "modes": [
+        "foraging_1"
+      ],
+      "warp": "park",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "galatea",
+      "name": "Galatea",
+      "modes": [
+        "foraging_2"
+      ],
+      "warp": "galatea",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording. Skyblocker names this mode Moonglade Marsh, the only open part of Galatea."
+    },
+    {
+      "id": "torrhus_canyon",
+      "name": "Torrhus Canyon",
+      "modes": [
+        "foraging_3"
+      ],
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "gold_mine",
+      "name": "Gold Mine",
+      "modes": [
+        "mining_1"
+      ],
+      "warp": "gold",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording. Skyblocker calls this mode Golemforge; the wiki's Fast Travel menu still says Gold Mine. Check the name in game."
+    },
+    {
+      "id": "deep_caverns",
+      "name": "Deep Caverns",
+      "modes": [
+        "mining_2"
+      ],
+      "warp": "deep",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "dwarven_mines",
+      "name": "Dwarven Mines",
+      "modes": [
+        "mining_3"
+      ],
+      "warp": "dwarves",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "crystal_hollows",
+      "name": "Crystal Hollows",
+      "modes": [
+        "crystal_hollows"
+      ],
+      "warp": "crystals",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "glacite_mineshafts",
+      "name": "Glacite Mineshafts",
+      "modes": [
+        "mineshaft"
+      ],
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "spiders_den",
+      "name": "Spider's Den",
+      "modes": [
+        "combat_1"
+      ],
+      "warp": "spider",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "the_end",
+      "name": "The End",
+      "modes": [
+        "combat_3"
+      ],
+      "warp": "end",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "crimson_isle",
+      "name": "Crimson Isle",
+      "modes": [
+        "crimson_isle"
+      ],
+      "warp": "isle",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "kuudras_hollow",
+      "name": "Kuudra's Hollow",
+      "modes": [
+        "kuudra"
+      ],
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "backwater_bayou",
+      "name": "Backwater Bayou",
+      "modes": [
+        "fishing_1"
+      ],
+      "warp": "bayou",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "dungeon_hub",
+      "name": "Dungeon Hub",
+      "modes": [
+        "dungeon_hub"
+      ],
+      "warp": "dungeon_hub",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "dungeon",
+      "name": "Dungeons",
+      "modes": [
+        "dungeon"
+      ],
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "jerrys_workshop",
+      "name": "Jerry's Workshop",
+      "modes": [
+        "winter"
+      ],
+      "warp": "jerry",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "the_rift",
+      "name": "The Rift",
+      "modes": [
+        "rift"
+      ],
+      "warp": "rift",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "dark_auction",
+      "name": "Dark Auction",
+      "modes": [
+        "dark_auction"
+      ],
+      "warp": "da",
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "safari",
+      "name": "Safari",
+      "modes": [
+        "safari"
+      ],
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    },
+    {
+      "id": "lotus_atoll",
+      "name": "Lotus Atoll",
+      "modes": [
+        "lotus_atoll"
+      ],
+      "confirmed": false,
+      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+    }
+  ]
+}

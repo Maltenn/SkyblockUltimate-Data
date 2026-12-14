@@ -1,0 +1,16 @@
+{
+  "name": "skyblockultimate-data",
+  "private": true,
+  "type": "module",
+  "description": "Live game data for Skyblock Ultimate. Data only, never code.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "validate": "node tools/validate.mjs",
+    "build": "node tools/build.mjs",
+    "keygen": "node tools/keygen.mjs",
+    "test": "node --test tools/tools.test.mjs"
+  },
+  "devDependencies": {
+    "ajv": "8.17.1"
+  }
+}

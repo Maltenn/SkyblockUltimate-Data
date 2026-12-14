@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skyblockultimate.invalid/schemas/islands.v1.schema.json",
+  "title": "Islands, version 1",
+  "description": "Every SkyBlock island (server type): its id, name and the mode strings the Hypixel Mod API and /locraw report for it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "islands"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema": { "const": 1 },
+    "islands": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "modes", "confirmed"],
+        "properties": {
+          "id": { "$ref": "common.schema.json#/$defs/id" },
+          "name": { "$ref": "common.schema.json#/$defs/plainText" },
+          "modes": {
+            "description": "Mode strings from the Mod API location packet (and /locraw) that mean this island.",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[a-z0-9_]{1,64}$" }
+          },
+          "areas": {
+            "description": "Area names inside the island, as the sidebar location line shows them (without the zone symbol).",
+            "type": "array",
+            "maxItems": 200,
+            "uniqueItems": true,
+            "items": { "$ref": "common.schema.json#/$defs/plainText" }
+          },
+          "warp": {
+            "description": "Argument of /warp that leads here, if any.",
+            "type": "string",
+            "pattern": "^[a-z0-9_]{1,32}$"
+          },
+          "confirmed": {
+            "description": "true once the modes (and areas, if given) were seen in a live-game recording.",
+            "type": "boolean"
+          },
+          "source": { "$ref": "common.schema.json#/$defs/reason" }
+        }
+      }
+    }
+  }
+}

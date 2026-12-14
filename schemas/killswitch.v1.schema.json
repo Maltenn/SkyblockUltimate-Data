@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://skyblockultimate.invalid/schemas/killswitch.v1.schema.json",
+  "title": "Kill switch, version 1",
+  "description": "Features or text patterns to switch off for a range of mod versions. Can only switch things off: nothing here can turn a feature on or change a player's settings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "entries"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema": { "const": 1 },
+    "entries": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "target", "reason", "issued"],
+        "properties": {
+          "id": { "$ref": "common.schema.json#/$defs/id" },
+          "kind": { "enum": ["feature", "pattern"] },
+          "target": {
+            "description": "A feature id or pattern key. Ending in .* matches every id below that prefix (for example dungeons.*).",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*(\\.\\*)?$",
+            "maxLength": 128
+          },
+          "modVersions": { "$ref": "common.schema.json#/$defs/modVersions" },
+          "reason": { "$ref": "common.schema.json#/$defs/plainText" },
+          "issued": { "$ref": "common.schema.json#/$defs/date" }
+        }
+      }
+    }
+  }
+}

@@ -8,7 +8,7 @@
     "validate": "node tools/validate.mjs",
     "build": "node tools/build.mjs",
     "keygen": "node tools/keygen.mjs",
-    "test": "node --test tools/tools.test.mjs tools/prices.test.mjs",
+    "test": "node --test tools/tools.test.mjs tools/prices.test.mjs tools/bin-history.test.mjs",
     "lowest-bin": "node tools/lowest-bin.mjs"
   },
   "devDependencies": {

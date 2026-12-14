@@ -1,6 +1,8 @@
 # Lowest BIN prices for the mod's price tooltips: every 15 minutes, read Hypixel's public auction
 # list (no API key) and replace the file lowest_bin.json on the release "prices". The mod reads
 #   https://github.com/<owner>/SkyblockUltimate-Data/releases/download/prices/lowest_bin.json
+# Also averages.json (median of hourly lowest BINs over 1 and 3 days; tools/bin-history.mjs) and
+# history.json, the hourly values it is computed from.
 # That release is never marked latest, so it never replaces the signed data release.
 name: prices
 on:
@@ -22,6 +24,12 @@ jobs:
         with:
           node-version: 22
       - run: node tools/lowest-bin.mjs
+      - name: Hourly history and 1-day / 3-day averages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download prices -p history.json -D dist --clobber || echo "no history yet"
+          node tools/bin-history.mjs
       - name: Upload to the prices release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -30,4 +38,4 @@ jobs:
             gh release create prices --title "Prices" --latest=false \
               --notes "Lowest BIN prices, replaced every 15 minutes by the prices workflow. Not a data release."
           fi
-          gh release upload prices dist/lowest_bin.json --clobber
+          gh release upload prices dist/lowest_bin.json dist/averages.json dist/history.json --clobber

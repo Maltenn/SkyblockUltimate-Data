@@ -3,6 +3,7 @@
 #   https://github.com/<owner>/SkyblockUltimate-Data/releases/download/prices/lowest_bin.json
 # Also averages.json (median of hourly lowest BINs over 1 and 3 days; tools/bin-history.mjs) and
 # history.json, the hourly values it is computed from.
+# clean_bin.json: the lowest BIN of copies without upgrades, and how many are listed.
 # That release is never marked latest, so it never replaces the signed data release.
 name: prices
 on:
@@ -38,4 +39,4 @@ jobs:
             gh release create prices --title "Prices" --latest=false \
               --notes "Lowest BIN prices, replaced every 15 minutes by the prices workflow. Not a data release."
           fi
-          gh release upload prices dist/lowest_bin.json dist/averages.json dist/history.json --clobber
+          gh release upload prices dist/lowest_bin.json dist/clean_bin.json dist/averages.json dist/history.json --clobber

@@ -4,6 +4,8 @@
 // The price keys are the mod's (PriceService.key in core/price): the SkyBlock id; enchanted books
 // with one enchantment ENCHANTMENT_<NAME>_<LEVEL>; pets <TYPE>;<tier index>; runes
 // <NAME>_RUNE;<level>; potions POTION_<NAME>;<level>.
+// Also dist/clean_bin.json, the same for copies without upgrades (isClean), the base of the mod's
+// estimated value: { "updated": <ms>, "prices": { "<id>": <coins> }, "listings": { "<id>": <count> } }
 // Run by .github/workflows/prices.yml every 15 minutes. No API key: this endpoint is public.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -39,8 +41,33 @@ export function priceKey(extra) {
   return id;
 }
 
-/** Adds one page's BIN auctions to the running minimums. Returns how many it read. */
-export function addPage(page, prices) {
+/** What an unmodified item may carry. Anything else (stars, gems, scrolls, parts, dyes, skins) is an upgrade. */
+const PLAIN = new Set(['id', 'uuid', 'timestamp', 'originTag', 'dungeon_item', 'item_tier', 'baseStatBoostPercentage',
+  'bossId', 'spawnedFor', 'boss_tier', 'drill_fuel', 'modifier', 'enchantments', 'donated_museum', 'color']);
+/** Reforges from the Blacksmith, which cost next to nothing; a reforge stone's is an upgrade. */
+const BASIC_REFORGES = new Set(['gentle', 'odd', 'fast', 'fair', 'epic', 'sharp', 'heroic', 'spicy', 'legendary', 'deadly',
+  'fine', 'grand', 'hasty', 'neat', 'rapid', 'unreal', 'awkward', 'rich', 'clean', 'fierce', 'heavy', 'light', 'mythic',
+  'pure', 'smart', 'titanic', 'wise']);
+/** Highest levels of the enchanting table, worth nothing on a sold item. */
+const TABLE = { telekinesis: 1, sharpness: 5, critical: 5, ender_slayer: 5, giant_killer: 5, first_strike: 4, cubism: 5,
+  smite: 5, bane_of_arthropods: 5, looting: 3, scavenger: 3, luck: 5, lethality: 5, execute: 5, vampirism: 5, life_steal: 3,
+  venomous: 5, knockback: 2, fire_aspect: 2, impaling: 3, cleave: 5, thunderlord: 5, protection: 5, growth: 5, thorns: 3,
+  fire_protection: 5, blast_protection: 5, projectile_protection: 5, feather_falling: 5, depth_strider: 3, respiration: 3,
+  aqua_affinity: 1, efficiency: 5, fortune: 3, silk_touch: 1, smelting_touch: 1, experience: 3, power: 5, punch: 2,
+  flame: 1, infinite_quiver: 5, snipe: 3, piercing: 1, aiming: 5, chance: 3 };
+
+/** Whether this copy has no upgrade a buyer pays for. An attribute we do not know counts as one. */
+export function isClean(extra) {
+  if (!extra || Object.keys(extra).some((key) => !PLAIN.has(key))) return false;
+  if (extra.modifier && !BASIC_REFORGES.has(String(extra.modifier).toLowerCase())) return false;
+  return Object.entries(extra.enchantments ?? {}).every(([name, level]) => Number(level) <= (TABLE[name.toLowerCase()] ?? 0));
+}
+
+/**
+ * Adds one page's BIN auctions to the running minimums. Returns how many it read.
+ * @param clean optional { prices, listings } for copies without upgrades
+ */
+export function addPage(page, prices, clean) {
   let read = 0;
   for (const auction of page.auctions ?? []) {
     if (!auction.bin || auction.claimed || typeof auction.item_bytes !== 'string') continue;
@@ -58,6 +85,11 @@ export function addPage(page, prices) {
     if (!(each > 0)) continue;
     read++;
     if (!(key in prices) || each < prices[key]) prices[key] = each;
+    const extra = item.tag.ExtraAttributes;
+    if (clean && count === 1 && key === String(extra.id).toUpperCase() && isClean(extra)) {
+      clean.listings[key] = (clean.listings[key] ?? 0) + 1;
+      if (!(key in clean.prices) || each < clean.prices[key]) clean.prices[key] = each;
+    }
   }
   return read;
 }
@@ -81,21 +113,25 @@ export async function computeLowestBin() {
   const first = await fetchPage(0);
   const pages = Math.min(Number(first.totalPages) || 1, MAX_PAGES);
   const prices = {};
-  let auctions = addPage(first, prices);
+  const clean = { prices: {}, listings: {} };
+  let auctions = addPage(first, prices, clean);
   // A few pages at a time: the list is rebuilt about once a minute, so stay quick but polite.
   for (let start = 1; start < pages; start += 4) {
     const batch = [];
     for (let page = start; page < Math.min(start + 4, pages); page++) batch.push(fetchPage(page));
-    for (const page of await Promise.all(batch)) auctions += addPage(page, prices);
+    for (const page of await Promise.all(batch)) auctions += addPage(page, prices, clean);
   }
   for (const key of Object.keys(prices)) prices[key] = Math.round(prices[key] * 10) / 10;
-  return { updated: Number(first.lastUpdated) || Date.now(), auctions, prices };
+  for (const key of Object.keys(clean.prices)) clean.prices[key] = Math.round(clean.prices[key] * 10) / 10;
+  return { updated: Number(first.lastUpdated) || Date.now(), auctions, prices, clean };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const result = await computeLowestBin();
+  const { clean, ...result } = await computeLowestBin();
   if (result.auctions < 1000) throw new Error(`only ${result.auctions} BIN auctions read; not publishing`);
   mkdirSync('dist', { recursive: true });
   writeFileSync('dist/lowest_bin.json', JSON.stringify(result));
+  writeFileSync('dist/clean_bin.json', JSON.stringify({ updated: result.updated, ...clean }));
+  console.log(`${Object.keys(clean.prices).length} items with a copy without upgrades`);
   console.log(`${Object.keys(result.prices).length} prices from ${result.auctions} BIN auctions`);
 }

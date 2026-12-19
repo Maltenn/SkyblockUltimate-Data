@@ -56,7 +56,9 @@ Example pattern override:
 Hypixel's public auction list (no API key), keeps the lowest Buy It Now price per item and uploads
 `lowest_bin.json` to the release `prices` (never marked latest). The mod's price tooltips read it
 from `releases/download/prices/lowest_bin.json`. Price keys are explained in the script. Run it by
-hand with `npm run lowest-bin` (writes `dist/lowest_bin.json`).
+hand with `npm run lowest-bin` (writes `dist/lowest_bin.json`). The same run writes `clean_bin.json`:
+the lowest price and the number of listings of copies without upgrades, the base of the mod's
+estimated value.
 
 ## Changing a schema
 

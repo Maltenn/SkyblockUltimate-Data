@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { addPage, priceKey } from './lowest-bin.mjs';
+import { addPage, petLevelKeys, priceKey } from './lowest-bin.mjs';
 import { readNbt } from './nbt.mjs';
 
 // A tiny NBT writer for the tests: enough for compounds, lists of compounds, strings, bytes, ints.
@@ -56,4 +56,36 @@ test('the lowest BIN per item wins, divided by the stack size', () => {
   }, prices);
   assert.equal(read, 3);
   assert.deepEqual(prices, { HYPERION: 900, ENCHANTED_DIAMOND: 10 });
+});
+
+const pet = (type, tier, exp, more = {}) => ({ id: 'PET', petInfo: JSON.stringify({ type, tier, exp, ...more }) });
+
+test('a pet counts as level 100 or 200 from its XP', () => {
+  assert.deepEqual(petLevelKeys(pet('BLUE_WHALE', 'LEGENDARY', 25_353_229.9)), []);
+  assert.deepEqual(petLevelKeys(pet('BLUE_WHALE', 'LEGENDARY', 25_353_230)), ['BLUE_WHALE;4+100']);
+  assert.deepEqual(petLevelKeys(pet('BLUE_WHALE', 'LEGENDARY', 300_000_000)), ['BLUE_WHALE;4+100']);
+  assert.deepEqual(petLevelKeys(pet('ROCK', 'COMMON', 5_624_785)), ['ROCK;0+100']);
+  assert.deepEqual(petLevelKeys(pet('ROCK', 'EPIC', 5_624_785)), []);
+  assert.deepEqual(petLevelKeys(pet('BAT', 'MYTHIC', 25_353_230)), ['BAT;5+100']);
+  assert.deepEqual(petLevelKeys(pet('BINGO', 'LEGENDARY', 5_624_785)), ['BINGO;4+100']);
+  assert.deepEqual(petLevelKeys(pet('GOLDEN_DRAGON', 'LEGENDARY', 210_255_384)), ['GOLDEN_DRAGON;4+100']);
+  assert.deepEqual(petLevelKeys(pet('GOLDEN_DRAGON', 'LEGENDARY', 210_255_385)),
+    ['GOLDEN_DRAGON;4+100', 'GOLDEN_DRAGON;4+200']);
+});
+
+test('no level key for boosted, unreadable or missing pets', () => {
+  assert.deepEqual(petLevelKeys(pet('BAT', 'LEGENDARY', 3e7, { heldItem: 'PET_ITEM_TIER_BOOST' })), []);
+  for (const extra of [undefined, {}, { id: 'HYPERION' }, { id: 'PET', petInfo: '{' }, { id: 'PET', petInfo: 'null' },
+    { id: 'PET', petInfo: '{"type":"BAT","tier":"LEGENDARY"}' }, pet('BAT', 'UNHEARD_OF', 3e7)]) {
+    assert.deepEqual(petLevelKeys(extra), []);
+  }
+});
+
+test('level prices are kept apart from the any-level price', () => {
+  const prices = {};
+  const sale = (starting_bid, exp) =>
+    ({ bin: true, starting_bid, item_bytes: itemBytes(pet('GOLDEN_DRAGON', 'LEGENDARY', exp)) });
+  const read = addPage({ auctions: [sale(900, 3e8), sale(500, 0), sale(700, 3e7), sale(650, 25_353_229)] }, prices);
+  assert.equal(read, 4);
+  assert.deepEqual(prices, { 'GOLDEN_DRAGON;4': 500, 'GOLDEN_DRAGON;4+100': 700, 'GOLDEN_DRAGON;4+200': 900 });
 });

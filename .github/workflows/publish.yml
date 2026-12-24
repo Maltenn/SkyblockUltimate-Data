@@ -1,7 +1,9 @@
 # Publishes the data after every change on main: validate, build, sign, and create a GitHub
 # release "data-<sequence>" marked latest. The mod reads
 #   https://github.com/<owner>/SkyblockUltimate-Data/releases/latest/download/index.json
-# Needs the repository secret SBU_DATA_SIGNING_KEY (see README). Refuses to publish unsigned.
+# within about 10 minutes, so a merge that touches datasets/ or schemas/ goes live at once.
+# Needs the repository secret SBU_DATA_SIGNING_KEY (see README). Refuses to publish unsigned, or
+# signed with a key that released mods do not trust (MOD_PUBLIC_KEYS in tools/lib.mjs).
 name: publish
 on:
   push:
@@ -12,19 +14,27 @@ concurrency:
   group: publish
   cancel-in-progress: false
 permissions:
-  contents: write
+  contents: read
 jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
   publish:
+    needs: validate
+    # Started by hand on another branch, this would sign and ship unmerged data to every player.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - run: npm ci
-      - run: npm run validate
+      - run: npm ci --ignore-scripts
       - name: Check the signing key is set
         env:
           SBU_DATA_SIGNING_KEY: ${{ secrets.SBU_DATA_SIGNING_KEY }}
@@ -33,15 +43,28 @@ jobs:
             echo "::error::Secret SBU_DATA_SIGNING_KEY is not set; not publishing unsigned data."
             exit 1
           fi
+      - name: List the releases that exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | {tag: .tag_name, draft, body}' > releases.ndjson
       - name: Build and sign
+        id: build
         env:
           SBU_DATA_SIGNING_KEY: ${{ secrets.SBU_DATA_SIGNING_KEY }}
         # The sequence is the number of commits on main: it only grows, which lets the mod refuse
-        # an older index (rollback). Never force-push main.
-        run: node tools/build.mjs --sequence "$(git rev-list --count HEAD)" --commit "$GITHUB_SHA"
+        # an older index (rollback). Never force-push main. The build stops if the number is not
+        # above the newest release, for example when an old run is started again.
+        run: |
+          node tools/build.mjs --sequence "$(git rev-list --count HEAD)" --commit "$GITHUB_SHA" \
+            --releases releases.ndjson
       - name: Create the release
+        if: steps.build.outputs.state == 'publish'
         env:
           GH_TOKEN: ${{ github.token }}
+        # gh uploads the files to a hidden draft and publishes it last, so players never see a
+        # release without its files. If it fails, run the job again.
         run: |
           seq="$(git rev-list --count HEAD)"
           gh release create "data-$seq" dist/index.json dist/index.json.sig dist/bundle.json.gz \

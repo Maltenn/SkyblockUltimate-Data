@@ -2,7 +2,9 @@
 // Run from the repository root (CI does this):
 //   java -cp gson.jar tools/CheckPatterns.java
 // For each override: the expression compiles, is not longer than the mod accepts, has exactly
-// the named groups it lists, and matches every example in full.
+// the named groups it lists, matches every example in full, and stays fast on lines that almost
+// match. The mod runs patterns on the game's own thread without a time limit, so an expression
+// like .*.*.*.*! would make the game stutter on ordinary chat lines.
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -19,6 +21,50 @@ import java.util.stream.Stream;
 
 public class CheckPatterns {
     static final int MAX_REGEX_LENGTH = 1000; // TextPattern.MAX_REGEX_LENGTH in the mod
+
+    /** Characters an expression may read for one line. No pattern in the mod's own code needs this many (2026-12-24). */
+    static final int MAX_READS = 1_000_000;
+
+    /** A line that counts how often the regex engine reads it and stops a runaway match. */
+    record Counted(String text, int[] reads) implements CharSequence {
+        static final class TooSlow extends RuntimeException {
+        }
+
+        @Override
+        public char charAt(int index) {
+            if (++reads[0] > MAX_READS) {
+                throw new TooSlow();
+            }
+            return text.charAt(index);
+        }
+
+        @Override
+        public int length() {
+            return text.length();
+        }
+
+        @Override
+        public CharSequence subSequence(int start, int end) {
+            return new Counted(text.substring(start, end), reads);
+        }
+    }
+
+    /**
+     * Tries lines that begin like the example, repeat one of its characters and then end wrongly:
+     * that makes a bad expression try every way to split the repeated part. A pattern that passes is
+     * not proven fast; this only catches the usual mistakes.
+     */
+    static boolean tooSlow(Pattern pattern, String example) {
+        for (int i = 0; i < example.length(); i++) {
+            String line = example.substring(0, i) + String.valueOf(example.charAt(i)).repeat(100) + '\u0001';
+            try {
+                pattern.matcher(new Counted(line, new int[1])).matches();
+            } catch (Counted.TooSlow | StackOverflowError e) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     public static void main(String[] args) throws IOException {
         List<String> problems = new ArrayList<>();
@@ -54,6 +100,9 @@ public class CheckPatterns {
                 for (JsonElement example : o.getAsJsonArray("examples")) {
                     if (!pattern.matcher(example.getAsString()).matches()) {
                         problems.add(where + ": does not match its example: " + example.getAsString());
+                    }
+                    if (tooSlow(pattern, example.getAsString())) {
+                        problems.add(where + ": too slow on lines like its example: " + example.getAsString());
                     }
                 }
             }

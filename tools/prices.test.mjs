@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { addPage, petLevelKeys, priceKey } from './lowest-bin.mjs';
+import { addPage, isClean, petLevelKeys, priceKey } from './lowest-bin.mjs';
 import { readNbt } from './nbt.mjs';
 
 // A tiny NBT writer for the tests: enough for compounds, lists of compounds, strings, bytes, ints.
@@ -88,4 +88,24 @@ test('level prices are kept apart from the any-level price', () => {
   const read = addPage({ auctions: [sale(900, 3e8), sale(500, 0), sale(700, 3e7), sale(650, 25_353_229)] }, prices);
   assert.equal(read, 4);
   assert.deepEqual(prices, { 'GOLDEN_DRAGON;4': 500, 'GOLDEN_DRAGON;4+100': 700, 'GOLDEN_DRAGON;4+200': 900 });
+});
+
+test('copies without upgrades are counted apart', () => {
+  const prices = {};
+  const clean = { prices: {}, listings: {} };
+  const sword = (starting_bid, extra) => ({ bin: true, starting_bid, item_bytes: itemBytes({ id: 'HYPERION', ...extra }) });
+  addPage({
+    auctions: [sword(900, { upgrade_level: 5 }), sword(1100, { modifier: 'heroic' }), sword(1000, { enchantments: { sharpness: 5 } }),
+      { bin: true, starting_bid: 64, item_bytes: itemBytes({ id: 'ENCHANTED_DIAMOND' }, 64) }],
+  }, prices, clean);
+  assert.equal(prices.HYPERION, 900);
+  assert.deepEqual(clean, { prices: { HYPERION: 1000 }, listings: { HYPERION: 2 } });
+});
+
+test('what counts as an upgrade', () => {
+  assert.ok(isClean({ id: 'A', uuid: 'x', enchantments: { telekinesis: 1 } }));
+  for (const extra of [{ rarity_upgrades: 1 }, { hot_potato_count: 1 }, { modifier: 'withered' }, { ability_scroll: ['A'] },
+    { enchantments: { sharpness: 6 } }, { enchantments: { ultimate_wise: 1 } }, { gems: {} }, { something_new: 1 }]) {
+    assert.ok(!isClean({ id: 'A', ...extra }), JSON.stringify(extra));
+  }
 });

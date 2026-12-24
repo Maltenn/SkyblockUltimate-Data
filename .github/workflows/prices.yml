@@ -1,4 +1,4 @@
-# Lowest BIN prices for the mod's price tooltips: every 15 minutes, read Hypixel's public auction
+# Lowest BIN prices for the mod's price tooltips: up to every 15 minutes, read Hypixel's public auction
 # list (no API key) and replace the file lowest_bin.json on the release "prices". The mod reads
 #   https://github.com/<owner>/SkyblockUltimate-Data/releases/download/prices/lowest_bin.json
 # Also averages.json (median of hourly lowest BINs over 1 and 3 days; tools/bin-history.mjs) and
@@ -8,7 +8,9 @@
 name: prices
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    # GitHub drops most scheduled runs: with */15 it started 4 to 6 a day. Its busiest minutes are around the
+    # hour and the quarters, so keep off them. The averages allow for the gaps (tools/bin-history.mjs).
+    - cron: '11,26,41,56 * * * *'
   workflow_dispatch:
 concurrency:
   group: prices
@@ -37,6 +39,6 @@ jobs:
         run: |
           if ! gh release view prices >/dev/null 2>&1; then
             gh release create prices --title "Prices" --latest=false \
-              --notes "Lowest BIN prices, replaced every 15 minutes by the prices workflow. Not a data release."
+              --notes "Lowest BIN prices, replaced by each run of the prices workflow. Not a data release."
           fi
           gh release upload prices dist/lowest_bin.json dist/clean_bin.json dist/averages.json dist/history.json --clobber

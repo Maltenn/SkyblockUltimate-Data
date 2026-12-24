@@ -1,16 +1,22 @@
 // Hourly lowest BIN history and the 1-day and 3-day averages the mod shows (docs/prices.md in the
 // mod repo). The prices workflow keeps history.json on the "prices" release: for each price key one
 // value per hour (the latest lowest BIN seen in that hour), the last 72 hours. From it,
-// averages.json holds per key the median of the last 24 and 72 hourly values. A median, not a
-// mean: one underpriced snipe or a manipulated listing barely moves it.
+// averages.json holds per key the median over the last 24 and 72 hours. A median, not a mean: one
+// underpriced snipe or a manipulated listing barely moves it. Runs come at uneven times, so each value
+// counts for the hours until the next run, HOLD_HOURS at most.
 //   history.json:  { "hours": [<epoch hour>, ...], "prices": { "<key>": [<coins or null>, ...] } }
 //   averages.json: { "updated": <ms>, "day": { "<key>": <coins> }, "three_days": { "<key>": <coins> } }
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const KEEP_HOURS = 72;
-/** Fewer hourly values than this and a key gets no average for that window. */
-export const MIN_SAMPLES = { day: 6, three_days: 18 };
+/** One value counts for this long at most, however late the next run is. */
+export const HOLD_HOURS = 6;
+/**
+ * What a key needs for an average: this many values, standing for this many hours. Twice HOLD_HOURS is the
+ * least that keeps a single value from deciding the median.
+ */
+export const NEEDED = { day: { values: 3, hours: 12 }, three_days: { values: 6, hours: 36 } };
 
 /** Puts this run's lowest BINs into the hour of nowMs; drops hours older than KEEP_HOURS. */
 export function updateHistory(history, prices, nowMs) {
@@ -35,29 +41,40 @@ export function updateHistory(history, prices, nowMs) {
   return next;
 }
 
-function median(values) {
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = sorted.length >> 1;
-  const value = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-  return Math.round(value * 10) / 10;
+/** The median of [value, hours] pairs, each value counting for its hours; undefined without enough of them. */
+function median(pairs, needed) {
+  const total = pairs.reduce((sum, [, hours]) => sum + hours, 0);
+  if (pairs.length < needed.values || total < needed.hours) return undefined;
+  const sorted = [...pairs].sort((a, b) => a[0] - b[0]);
+  let seen = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    seen += sorted[i][1];
+    if (seen * 2 < total) continue;
+    const value = seen * 2 === total ? (sorted[i][0] + sorted[i + 1][0]) / 2 : sorted[i][0];
+    return Math.round(value * 10) / 10;
+  }
+  return undefined;
 }
 
-/** Median of the last 24 and 72 hourly values per key, where there are enough of them. */
+/** Median over the last 24 and 72 hours per key, where there is enough to go by. */
 export function averages(history, nowMs) {
   const hour = Math.floor(nowMs / 3_600_000);
   const day = {};
   const threeDays = {};
+  const held = history.hours.map((h, i) => Math.min(HOLD_HOURS, (history.hours[i + 1] ?? Math.max(hour, h) + 1) - h));
   for (const [key, values] of Object.entries(history.prices)) {
     const lastDay = [];
     const all = [];
     values.forEach((value, i) => {
       if (value === null) return;
       const age = hour - history.hours[i];
-      if (age < 24) lastDay.push(value);
-      if (age < 72) all.push(value);
+      if (age < 24) lastDay.push([value, held[i]]);
+      if (age < 72) all.push([value, held[i]]);
     });
-    if (lastDay.length >= MIN_SAMPLES.day) day[key] = median(lastDay);
-    if (all.length >= MIN_SAMPLES.three_days) threeDays[key] = median(all);
+    const one = median(lastDay, NEEDED.day);
+    const three = median(all, NEEDED.three_days);
+    if (one !== undefined) day[key] = one;
+    if (three !== undefined) threeDays[key] = three;
   }
   return { updated: nowMs, day, three_days: threeDays };
 }

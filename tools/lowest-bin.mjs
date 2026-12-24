@@ -8,14 +8,16 @@
 // level 200, +200: the cheapest pet that is at least that level. The plain pet key stays any level.
 // Also dist/clean_bin.json, the same for copies without upgrades (isClean), the base of the mod's
 // estimated value: { "updated": <ms>, "prices": { "<id>": <coins> }, "listings": { "<id>": <count> } }
-// Run by .github/workflows/prices.yml every 15 minutes. No API key: this endpoint is public.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// Run by .github/workflows/prices.yml. No API key: this endpoint is public.
+// The list is read by tools/auctions.mjs; tools/price-guard.mjs decides whether the result may be published.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { readAuctions } from './auctions.mjs';
+import { fail } from './http.mjs';
 import { readItemBytes } from './nbt.mjs';
+import { COMPARE_FOR, refusals } from './price-guard.mjs';
 
-const AUCTIONS = 'https://api.hypixel.net/v2/skyblock/auctions';
 const TIERS = ['COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'LEGENDARY', 'MYTHIC', 'DIVINE'];
-const MAX_PAGES = 200;
 
 /** The mod's price key for one item's ExtraAttributes. Null if it has no SkyBlock id. */
 export function priceKey(extra) {
@@ -94,24 +96,37 @@ export function isClean(extra) {
 /**
  * Adds one page's BIN auctions to the running minimums. Returns how many it read.
  * @param clean optional { prices, listings } for copies without upgrades
+ * @param run what lasts over all pages: `seen` uuids, so that an auction on two pages counts once, and
+ *     `bin` and `unreadable`, how many could be bought and how many of those we could not read
  */
-export function addPage(page, prices, clean) {
+export function addPage(page, prices, clean, run = newRun()) {
   let read = 0;
   for (const auction of page.auctions ?? []) {
-    if (!auction.bin || auction.claimed || typeof auction.item_bytes !== 'string') continue;
-    let items;
+    if (!auction.bin || typeof auction.item_bytes !== 'string') continue;
+    if (auction.uuid) {
+      if (run.seen.has(auction.uuid)) continue;
+      run.seen.add(auction.uuid);
+    }
+    // Sold (a BIN's only bid is its buyer's) or run out: nobody can buy it at this price any more.
+    if (auction.claimed || auction.highest_bid_amount > 0 || auction.end <= page.lastUpdated) continue;
+    run.bin++;
+    let extra;
+    let key;
+    let count;
     try {
-      items = readItemBytes(auction.item_bytes).i;
+      const item = readItemBytes(auction.item_bytes).i[0];
+      extra = item.tag.ExtraAttributes;
+      key = priceKey(extra);
+      count = Math.max(1, Number(item.Count ?? 1));
     } catch {
+      key = null;
+    }
+    if (!key) {
+      run.unreadable++;
       continue;
     }
-    const item = Array.isArray(items) ? items[0] : null;
-    const extra = item?.tag?.ExtraAttributes;
-    const key = priceKey(extra);
-    if (!key) continue;
-    const count = Math.max(1, Number(item.Count ?? 1));
-    const each = Number(auction.starting_bid) / count;
-    if (!(each > 0)) continue;
+    if (!Number.isSafeInteger(auction.starting_bid) || auction.starting_bid <= 0) continue;
+    const each = auction.starting_bid / count;
     read++;
     for (const priced of [key, ...petLevelKeys(extra)]) {
       if (!(priced in prices) || each < prices[priced]) prices[priced] = each;
@@ -124,44 +139,53 @@ export function addPage(page, prices, clean) {
   return read;
 }
 
-async function fetchPage(page) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      const response = await fetch(`${AUCTIONS}?page=${page}`, { headers: { 'User-Agent': 'SkyblockUltimate-Data' } });
-      if (!response.ok) throw new Error(`HTTP ${response.status} for page ${page}`);
-      const json = await response.json();
-      if (!json.success) throw new Error(`page ${page} answered success=false`);
-      return json;
-    } catch (error) {
-      if (attempt >= 3) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
-    }
-  }
-}
+export const newRun = () => ({ seen: new Set(), bin: 0, unreadable: 0 });
 
-export async function computeLowestBin() {
-  const first = await fetchPage(0);
-  const pages = Math.min(Number(first.totalPages) || 1, MAX_PAGES);
+/** One decimal, but never 0: a stack of 64 for 1 coin has a price, and the mod reads 0 as "none". */
+const round = (coins) => Math.max(0.1, Math.round(coins * 10) / 10);
+
+/** Reads the auction list and works out the prices. `options`: see readAuctions. */
+export async function computeLowestBin(options) {
+  const list = await readAuctions(options);
   const prices = {};
   const clean = { prices: {}, listings: {} };
-  let auctions = addPage(first, prices, clean);
-  // A few pages at a time: the list is rebuilt about once a minute, so stay quick but polite.
-  for (let start = 1; start < pages; start += 4) {
-    const batch = [];
-    for (let page = start; page < Math.min(start + 4, pages); page++) batch.push(fetchPage(page));
-    for (const page of await Promise.all(batch)) auctions += addPage(page, prices, clean);
-  }
-  for (const key of Object.keys(prices)) prices[key] = Math.round(prices[key] * 10) / 10;
-  for (const key of Object.keys(clean.prices)) clean.prices[key] = Math.round(clean.prices[key] * 10) / 10;
-  return { updated: Number(first.lastUpdated) || Date.now(), auctions, prices, clean };
+  const stats = newRun();
+  let auctions = 0;
+  // Newest pages first: of an auction that is on two pages, the newer state counts.
+  for (const page of list.pages) auctions += addPage(page, prices, clean, stats);
+  for (const key of Object.keys(prices)) prices[key] = round(prices[key]);
+  for (const key of Object.keys(clean.prices)) clean.prices[key] = round(clean.prices[key]);
+  return { updated: list.updated, auctions, prices, clean, stats };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { clean, ...result } = await computeLowestBin();
-  if (result.auctions < 1000) throw new Error(`only ${result.auctions} BIN auctions read; not publishing`);
+/** A published file that tools/prices-release.mjs downloaded; undefined if there is none or it is damaged. */
+function published(name) {
+  const path = `dist/published/${name}`;
+  if (!existsSync(path)) return undefined;
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    console.warn(`the published ${name} is damaged and will be replaced: ${error.message}`);
+    return undefined;
+  }
+}
+
+async function main() {
+  const { clean, stats, ...result } = await computeLowestBin();
+  const before = { lowest: published('lowest_bin.json'), clean: published('clean_bin.json') };
+  if (before.lowest?.updated > 0) {
+    console.log(`the published prices are ${((Date.now() - before.lowest.updated) / 3_600_000).toFixed(1)} hours old`);
+  }
+  const faults = refusals({ ...result, clean, stats }, before, Date.now(), process.env.ACCEPT_CHANGES === 'true');
+  if (faults.length) {
+    throw new Error(`Not publishing, the old prices stay: ${faults.join('; ')}. If the published prices are right to change `
+      + `this much, start the workflow by hand with accept_changes; after ${COMPARE_FOR / 3_600_000} hours they are no longer compared.`);
+  }
   mkdirSync('dist', { recursive: true });
   writeFileSync('dist/lowest_bin.json', JSON.stringify(result));
   writeFileSync('dist/clean_bin.json', JSON.stringify({ updated: result.updated, ...clean }));
   console.log(`${Object.keys(clean.prices).length} items with a copy without upgrades`);
-  console.log(`${Object.keys(result.prices).length} prices from ${result.auctions} BIN auctions`);
+  console.log(`${Object.keys(result.prices).length} prices from ${result.auctions} BIN auctions; ${stats.unreadable} could not be read`);
 }
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main().catch(fail);

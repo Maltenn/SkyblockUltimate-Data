@@ -4,6 +4,8 @@
 // The price keys are the mod's (PriceService.key in core/price): the SkyBlock id; enchanted books
 // with one enchantment ENCHANTMENT_<NAME>_<LEVEL>; pets <TYPE>;<tier index>; runes
 // <NAME>_RUNE;<level>; potions POTION_<NAME>;<level>.
+// Pets at a high level also count towards <TYPE>;<tier index>+100 and, for the dragons that go to
+// level 200, +200: the cheapest pet that is at least that level. The plain pet key stays any level.
 // Also dist/clean_bin.json, the same for copies without upgrades (isClean), the base of the mod's
 // estimated value: { "updated": <ms>, "prices": { "<id>": <coins> }, "listings": { "<id>": <count> } }
 // Run by .github/workflows/prices.yml every 15 minutes. No API key: this endpoint is public.
@@ -39,6 +41,32 @@ export function priceKey(extra) {
     return `POTION_${extra.potion.toUpperCase()};${Number(extra.potion_level ?? 0)}`;
   }
   return id;
+}
+
+/** Total pet XP for level 100 by tier (the mod's pet-xp.txt); tiers above LEGENDARY use its curve. */
+const LEVEL_100_XP = [5_624_785, 8_644_220, 12_626_665, 18_608_500, 25_353_230];
+/** Total pet XP for level 200, and the pets that can reach it. */
+const LEVEL_200_XP = 210_255_385;
+const LEVEL_200_PETS = new Set(['GOLDEN_DRAGON', 'JADE_DRAGON', 'ROSE_DRAGON']);
+
+/** The extra price keys of a high-level pet, from its stored XP. Empty for anything else. */
+export function petLevelKeys(extra) {
+  let pet = extra?.petInfo;
+  if (typeof pet === 'string') {
+    try { pet = JSON.parse(pet); } catch { return []; }
+  }
+  const base = pet && priceKey(extra);
+  const exp = Number(pet?.exp);
+  const tier = TIERS.indexOf(String(pet?.tier).toUpperCase());
+  if (!base || tier < 0 || typeof pet.type !== 'string' || !Number.isFinite(exp)) return [];
+  // A boosted pet's tier says nothing certain about its XP curve, and its price includes the boost.
+  if (pet.heldItem === 'PET_ITEM_TIER_BOOST') return [];
+  const type = pet.type.toUpperCase();
+  const keys = [];
+  // Bingo pets level on the common curve at every tier.
+  if (exp >= LEVEL_100_XP[type === 'BINGO' ? 0 : Math.min(tier, 4)]) keys.push(`${base}+100`);
+  if (LEVEL_200_PETS.has(type) && exp >= LEVEL_200_XP) keys.push(`${base}+200`);
+  return keys;
 }
 
 /** What an unmodified item may carry. Anything else (stars, gems, scrolls, parts, dyes, skins) is an upgrade. */
@@ -78,14 +106,16 @@ export function addPage(page, prices, clean) {
       continue;
     }
     const item = Array.isArray(items) ? items[0] : null;
-    const key = priceKey(item?.tag?.ExtraAttributes);
+    const extra = item?.tag?.ExtraAttributes;
+    const key = priceKey(extra);
     if (!key) continue;
     const count = Math.max(1, Number(item.Count ?? 1));
     const each = Number(auction.starting_bid) / count;
     if (!(each > 0)) continue;
     read++;
-    if (!(key in prices) || each < prices[key]) prices[key] = each;
-    const extra = item.tag.ExtraAttributes;
+    for (const priced of [key, ...petLevelKeys(extra)]) {
+      if (!(priced in prices) || each < prices[priced]) prices[priced] = each;
+    }
     if (clean && count === 1 && key === String(extra.id).toUpperCase() && isClean(extra)) {
       clean.listings[key] = (clean.listings[key] ?? 0) + 1;
       if (!(key in clean.prices) || each < clean.prices[key]) clean.prices[key] = each;

@@ -4,6 +4,8 @@
 import { gunzipSync } from 'node:zlib';
 
 const MAX_DEPTH = 64;
+/** The game's own limit for one item is 2 MiB. More is broken data or a small packet made to fill our memory. */
+const MAX_BYTES = 2 * 1024 * 1024;
 
 export function readNbt(buffer) {
   let pos = 0;
@@ -19,7 +21,13 @@ export function readNbt(buffer) {
   const f32 = () => { need(4); const v = buffer.readFloatBE(pos); pos += 4; return v; };
   const f64 = () => { need(8); const v = buffer.readDoubleBE(pos); pos += 8; return v; };
   const str = () => { const n = u16(); need(n); const v = buffer.toString('utf8', pos, pos + n); pos += n; return v; };
-  const count = () => { const n = i32(); if (n < 0) throw new Error('negative NBT length'); return n; };
+  // Checked against what is left before anything is read, so a huge count in broken data costs nothing.
+  const count = (bytesEach) => {
+    const n = i32();
+    if (n < 0) throw new Error('negative NBT length');
+    need(n * bytesEach);
+    return n;
+  };
 
   function payload(type, depth) {
     if (depth > MAX_DEPTH) throw new Error('NBT nested too deep');
@@ -30,11 +38,11 @@ export function readNbt(buffer) {
       case 4: return i64();
       case 5: return f32();
       case 6: return f64();
-      case 7: { const n = count(); need(n); const v = [...buffer.subarray(pos, pos + n)].map((b) => (b << 24) >> 24); pos += n; return v; }
+      case 7: { const n = count(1); const v = [...buffer.subarray(pos, pos + n)].map((b) => (b << 24) >> 24); pos += n; return v; }
       case 8: return str();
       case 9: {
         const inner = u8();
-        const n = count();
+        const n = count(1); // every kind of entry takes at least one byte
         const list = [];
         for (let i = 0; i < n; i++) list.push(payload(inner, depth + 1));
         return list;
@@ -45,11 +53,14 @@ export function readNbt(buffer) {
           const t = u8();
           if (t === 0) return object;
           const name = str();
-          object[name] = payload(t, depth + 1);
+          const value = payload(t, depth + 1);
+          // A plain assignment to this one name would swap the object's prototype and hide what is in it.
+          if (name === '__proto__') Object.defineProperty(object, name, { value, enumerable: true, configurable: true, writable: true });
+          else object[name] = value;
         }
       }
-      case 11: { const n = count(); const v = []; for (let i = 0; i < n; i++) v.push(i32()); return v; }
-      case 12: { const n = count(); const v = []; for (let i = 0; i < n; i++) v.push(i64()); return v; }
+      case 11: { const n = count(4); const v = []; for (let i = 0; i < n; i++) v.push(i32()); return v; }
+      case 12: { const n = count(8); const v = []; for (let i = 0; i < n; i++) v.push(i64()); return v; }
       default: throw new Error(`unknown NBT tag ${type}`);
     }
   }
@@ -60,7 +71,7 @@ export function readNbt(buffer) {
   return payload(10, 0);
 }
 
-/** The auction API's item_bytes: base64 of gzipped NBT. */
+/** The auction API's item_bytes: base64 of gzipped NBT. Throws when it unpacks to more than one item can hold. */
 export function readItemBytes(base64) {
-  return readNbt(gunzipSync(Buffer.from(base64, 'base64')));
+  return readNbt(gunzipSync(Buffer.from(base64, 'base64'), { maxOutputLength: MAX_BYTES }));
 }

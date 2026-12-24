@@ -52,14 +52,46 @@ Example pattern override:
 
 ## Prices
 
-`.github/workflows/prices.yml` asks for a run every 15 minutes (GitHub starts far fewer): `tools/lowest-bin.mjs` reads every page of
-Hypixel's public auction list (no API key), keeps the lowest Buy It Now price per item and uploads
-`lowest_bin.json` to the release `prices` (never marked latest). The mod's price tooltips read it
-from `releases/download/prices/lowest_bin.json`. Price keys are explained in the script (pets also get `+100` and
-`+200` keys: the cheapest one at that level or above). Run it by
-hand with `npm run lowest-bin` (writes `dist/lowest_bin.json`). The same run writes `clean_bin.json`:
-the lowest price and the number of listings of copies without upgrades, the base of the mod's
-estimated value.
+`.github/workflows/prices.yml` asks for a run every 15 minutes (GitHub starts far fewer). A run replaces four files
+on the release `prices` (never marked latest). The mod reads them from `releases/download/prices/<name>`.
+
+| File | What it holds |
+| --- | --- |
+| `lowest_bin.json` | Lowest Buy It Now price per item, and when Hypixel made the list it comes from (`updated`) |
+| `clean_bin.json` | The same for copies without upgrades, with how many are listed: the base of the mod's estimated value |
+| `averages.json` | The usual lowest price over 1 day and 3 days (medians) |
+| `history.json` | One value per item and hour for 72 hours. The averages are made from it, and it cannot be collected again |
+
+Price keys are explained in `tools/lowest-bin.mjs` (pets also get `+100` and `+200` keys: the cheapest one at that level or above).
+
+The steps of a run:
+
+1. `tools/prices-release.mjs download` gets the published files. If GitHub does not answer, the run stops: only a file
+   that really does not exist counts as "none yet".
+2. `tools/lowest-bin.mjs` reads every page of Hypixel's public auction list (no API key). Hypixel rebuilds the list about
+   once a minute, so pages from an older list are read again until all fit together (`tools/auctions.mjs`). Each auction
+   counts once; sold and expired ones do not count. Then `tools/price-guard.mjs` compares the result with the published files.
+3. `tools/bin-history.mjs` adds the prices to the history and works out the averages.
+4. `tools/prices-release.mjs publish` uploads all files under other names, checks them, and only then lets them change
+   places with the old ones. If a run is cut off here, the next run finishes or undoes it.
+
+To try it by hand: `npm run lowest-bin` writes `dist/lowest_bin.json` and `dist/clean_bin.json` and publishes nothing.
+
+### When a prices run fails
+
+The published prices stay as they were, and the mod shows their age. The page of the run says what was wrong:
+
+- **Hypixel or GitHub did not answer:** nothing to do, the next run tries again.
+- **"Not publishing, the old prices stay":** the result is very different from the published prices. Look at the numbers in
+  the message. If the change is real, start the workflow by hand and tick `accept_changes`. Otherwise it passes on its own
+  once the published prices are 12 hours old.
+- **"could not be read" for most auctions:** Hypixel changed its item format. Fix `tools/nbt.mjs`. This never passes on its own.
+- **"The published history.json is damaged":** new prices still go out, but no averages. Repair the file, or delete it from
+  the release to start a new history (averages come back after about a day).
+
+GitHub switches off the schedule of a public repository
+[after 60 days without activity in it](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+Prices then stop without a failed run. Turn it on again under Actions, "prices", "Enable workflow".
 
 ## Changing a schema
 

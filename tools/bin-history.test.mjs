@@ -1,7 +1,12 @@
 // Tests for the BIN history and averages: run with npm test.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { KEEP_HOURS, averages, updateHistory } from './bin-history.mjs';
+import { fileURLToPath } from 'node:url';
+import { KEEP_HOURS, averages, checkHistory, updateHistory } from './bin-history.mjs';
 
 const HOUR = 3_600_000;
 
@@ -55,4 +60,41 @@ test('one value never decides alone, however long the gap after it', () => {
 
 test('hours without the item do not count for it', () => {
   assert.equal(averages(runs([0, 6, 12, 18], [100, null, null, 100]), 18 * HOUR).day.A, undefined);
+});
+
+test('hours that have not come yet are dropped, past ones stay', () => {
+  // A run whose clock was a day ahead left hour 124.
+  const history = updateHistory({ hours: [99, 124], prices: { A: [10, 11], B: [null, 5] } }, { A: 12 }, 100 * HOUR);
+  assert.deepEqual(history, { hours: [99, 100], prices: { A: [10, 12] } });
+});
+
+test('a damaged history is reported, not replaced by an empty one', () => {
+  for (const broken of [null, [], {}, { hours: [1] }, { hours: [2, 1], prices: {} }, { hours: ['1'], prices: {} }, { hours: [1], prices: [] },
+    { hours: [1, 2], prices: { A: [1], B: [1], C: [1, 2] } }]) {
+    assert.throws(() => checkHistory(broken), JSON.stringify(broken));
+  }
+  assert.deepEqual(checkHistory({ hours: [1, 2], prices: { A: [5, 0], B: ['x', 7], C: [1], D: [null, 1] } }),
+    { hours: [1, 2], prices: { A: [5, null], B: [null, 7], D: [null, 1] } });
+});
+
+/** Runs the script itself in an empty folder with these files under dist/. */
+function script(files) {
+  const folder = mkdtempSync(join(tmpdir(), 'history-'));
+  try {
+    mkdirSync(join(folder, 'dist/published'), { recursive: true });
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(folder, 'dist', name), text);
+    const { status } = spawnSync(process.execPath, [fileURLToPath(new URL('./bin-history.mjs', import.meta.url))], { cwd: folder });
+    const path = join(folder, 'dist/history.json');
+    return { status, history: existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : undefined };
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+}
+
+test('the script stops at a damaged history and starts one only where there is none', () => {
+  const latest = JSON.stringify({ updated: 100 * HOUR, prices: { A: 5 } });
+  assert.deepEqual(script({ 'lowest_bin.json': latest, 'published/history.json': '{"hours":[9' }), { status: 1, history: undefined });
+  assert.deepEqual(script({ 'lowest_bin.json': latest }), { status: 0, history: { hours: [100], prices: { A: [5] } } });
+  assert.deepEqual(script({ 'lowest_bin.json': latest, 'published/history.json': '{"hours":[99],"prices":{"A":[4]}}' }).history,
+    { hours: [99, 100], prices: { A: [4, 5] } });
 });

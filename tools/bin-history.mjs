@@ -8,6 +8,7 @@
 //   averages.json: { "updated": <ms>, "day": { "<key>": <coins> }, "three_days": { "<key>": <coins> } }
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { fail } from './http.mjs';
 
 export const KEEP_HOURS = 72;
 /** One value counts for this long at most, however late the next run is. */
@@ -18,7 +19,27 @@ export const HOLD_HOURS = 6;
  */
 export const NEEDED = { day: { values: 3, hours: 12 }, three_days: { values: 6, hours: 36 } };
 
-/** Puts this run's lowest BINs into the hour of nowMs; drops hours older than KEEP_HOURS. */
+/**
+ * Checks a downloaded history.json. Three days of values cannot be collected again, so a file we do not understand
+ * throws: starting a new one is for a person to decide. A few broken rows or values are left out.
+ */
+export function checkHistory(history) {
+  const { hours, prices } = history ?? {};
+  if (!Array.isArray(hours) || !hours.every((h, i) => Number.isInteger(h) && (i === 0 || h > hours[i - 1]))
+      || prices === null || typeof prices !== 'object' || Array.isArray(prices)) {
+    throw new Error('hours or prices are not as expected');
+  }
+  const rows = Object.entries(prices);
+  const good = rows.filter(([, values]) => Array.isArray(values) && values.length === hours.length);
+  if (good.length * 2 < rows.length) throw new Error(`${rows.length - good.length} of ${rows.length} rows do not fit the hours`);
+  return { hours, prices: Object.fromEntries(good.map(([key, values]) =>
+    [key, values.map((v) => (Number.isFinite(v) && v > 0 ? v : null))])) };
+}
+
+/**
+ * Puts this run's lowest BINs into the hour of nowMs; drops hours older than KEEP_HOURS, and hours that have not
+ * come yet (from a run whose clock was wrong: they would count as today's for days).
+ */
 export function updateHistory(history, prices, nowMs) {
   const hour = Math.floor(nowMs / 3_600_000);
   const hours = Array.isArray(history?.hours) ? [...history.hours] : [];
@@ -29,7 +50,7 @@ export function updateHistory(history, prices, nowMs) {
     column = hours.length - 1;
   }
   // Keep only the last KEEP_HOURS hours, in order.
-  const order = hours.map((h, i) => [h, i]).filter(([h]) => h > hour - KEEP_HOURS).sort((a, b) => a[0] - b[0]);
+  const order = hours.map((h, i) => [h, i]).filter(([h]) => h > hour - KEEP_HOURS && h <= hour).sort((a, b) => a[0] - b[0]);
   const next = { hours: order.map(([h]) => h), prices: {} };
   const keys = new Set([...Object.keys(old), ...Object.keys(prices)]);
   for (const key of keys) {
@@ -79,23 +100,35 @@ export function averages(history, nowMs) {
   return { updated: nowMs, day, three_days: threeDays };
 }
 
-// node tools/bin-history.mjs: reads dist/lowest_bin.json and dist/history.json (if downloaded),
-// writes dist/history.json and dist/averages.json.
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// node tools/bin-history.mjs: reads dist/lowest_bin.json and dist/published/history.json (tools/prices-release.mjs
+// puts it there if it exists), writes dist/history.json and dist/averages.json.
+function main() {
   const latest = JSON.parse(readFileSync('dist/lowest_bin.json', 'utf8'));
   let history = { hours: [], prices: {} };
-  if (existsSync('dist/history.json')) {
+  if (existsSync('dist/published/history.json')) {
     try {
-      history = JSON.parse(readFileSync('dist/history.json', 'utf8'));
+      history = checkHistory(JSON.parse(readFileSync('dist/published/history.json', 'utf8')));
     } catch (error) {
-      console.warn(`history.json unreadable, starting over: ${error.message}`);
+      throw new Error(`The published history.json is damaged (${error.message}). It and averages.json stay as they are. `
+        + 'Repair it, or delete it from the release "prices" to start a new one.');
     }
+  } else {
+    console.log('no history published yet: starting one');
   }
-  const now = Date.now();
-  const next = updateHistory(history, latest.prices, now);
-  const result = averages(next, now);
+  // The hour the prices are from. tools/auctions.mjs has checked it against our own clock.
+  const next = updateHistory(history, latest.prices, latest.updated);
+  const result = averages(next, latest.updated);
+  result.updated = Date.now();
   writeFileSync('dist/history.json', JSON.stringify(next));
   writeFileSync('dist/averages.json', JSON.stringify(result));
   console.log(`${next.hours.length} hours kept; averages for ${Object.keys(result.day).length} (1 day) and `
     + `${Object.keys(result.three_days).length} (3 days) keys`);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  try {
+    main();
+  } catch (error) {
+    fail(error);
+  }
 }

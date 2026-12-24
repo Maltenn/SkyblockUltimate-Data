@@ -187,20 +187,36 @@ export async function publish(api, files, { sleep = wait, log = console.log } = 
   const names = FILES.filter((name) => files.has(name));
   const fresh = new Map();
   for (const name of names) fresh.set(name, await upload(api, release, `next-${name}`, files.get(name), sleep));
+  const old = names.map((name) => before.find((asset) => asset.name === name)).filter(Boolean);
+  let after;
   try {
-    for (const name of names) await swap(api, name, { live: before.find((asset) => asset.name === name), next: fresh.get(name) });
+    for (const name of names) await swap(api, name, { live: old.find((asset) => asset.name === name), next: fresh.get(name) });
+    // Deleted by their number, not by what a list says: a list may still show the names from before, and by those
+    // names the new files would look like leftovers.
+    for (const asset of old) await api.remove(asset);
+    after = await api.assets(release);
   } catch (error) {
     log(`changing places failed, trying to finish it: ${error.message}`);
     await sleep(10_000);
+    after = await settle(api, release, log);
   }
-  const after = await settle(api, release, log);
+  for (let attempt = 1; ; attempt++) {
+    const wrong = wrongFiles(after, names, fresh);
+    if (!wrong) return after;
+    if (attempt >= 5) throw new Error(wrong);
+    await sleep(3000);
+    after = await api.assets(release);
+  }
+}
+
+/** What is not as it should be after a publish, or undefined. */
+function wrongFiles(assets, names, fresh) {
   for (const name of names) {
-    const asset = after.find((a) => a.name === name);
-    if (!whole(asset) || asset.id !== fresh.get(name).id) throw new Error(`${name} on the release is not the new one`);
+    const asset = assets.find((a) => a.name === name);
+    if (!whole(asset) || asset.id !== fresh.get(name).id) return `${name} on the release is not the new one`;
   }
-  const lost = FILES.filter((name) => !after.some((asset) => asset.name === name));
-  if (lost.length) throw new Error(`missing on the release: ${lost.join(', ')}`);
-  return after;
+  const lost = FILES.filter((name) => !assets.some((asset) => asset.name === name));
+  return lost.length ? `missing on the release: ${lost.join(', ')}` : undefined;
 }
 
 /** Reads the files as a player does, by their public address. GitHub gets a moment to notice the new names. */

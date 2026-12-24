@@ -47,3 +47,18 @@ test('older prices never replace newer ones, but a damaged file blocks nothing',
     assert.deepEqual(refusals(changed, { lowest }, NOW), []);
   }
 });
+
+test('nonsense is never published just because the published prices are old', () => {
+  const faults = (more) => refusals(run(more), published(100 * HOUR), NOW).join();
+  assert.match(faults({ clean: { prices: {} } }), /clean_bin.json has 0/);
+  assert.match(faults({ prices: table(300, 10) }), /lowest_bin.json has 300/);
+  assert.match(faults({ prices: table(3000, 0.001) }), /typical price/);
+  assert.match(faults({ auctions: 1200 }), /1200 BIN auctions/);
+  // A person may still decide so.
+  assert.deepEqual(refusals(run({ clean: { prices: {} } }), published(100 * HOUR), NOW, true), []);
+});
+
+test('a list with a third of its auctions missing is refused', () => {
+  // Fewer listings hardly move the number of prices or the typical price, so only their count can tell.
+  assert.match(refusals(run({ auctions: 27_000 }), published(), NOW).join(), /27000 BIN auctions/);
+});

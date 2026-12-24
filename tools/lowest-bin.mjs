@@ -116,29 +116,33 @@ const BUILT_IN = new Map(Object.entries({
   PUFFERFISH_HAT_CELEBRATION: { thorns: 5 },
 }));
 
-/** Whether this copy has no upgrade a buyer pays for. An attribute we do not know counts as one. */
-export function isClean(extra) {
-  if (!extra) return false;
+/** The attributes that keep this copy from counting as clean. An attribute we do not know is one of them. */
+export function upgrades(extra) {
   // Farming tools level up with use; at level 1 they are as new.
   const newTool = 'levelable_lvl' in extra && Number(extra.levelable_lvl) <= 1;
-  for (const key of Object.keys(extra)) {
-    const plain = PLAIN.has(key) || (COUNTED.has(key) && Number(extra[key]) === 0)
-      || (newTool && (key === 'levelable_lvl' || key === 'levelable_exp'));
-    if (!plain) return false;
-  }
-  if (extra.modifier && !BASIC_REFORGES.has(String(extra.modifier).toLowerCase())) return false;
+  const found = Object.keys(extra).filter((key) => !(PLAIN.has(key) || (COUNTED.has(key) && Number(extra[key]) === 0)
+    || (newTool && (key === 'levelable_lvl' || key === 'levelable_exp'))));
+  if (extra.modifier && !BASIC_REFORGES.has(String(extra.modifier).toLowerCase())) found.push('modifier');
   const builtIn = BUILT_IN.get(String(extra.id).toUpperCase());
-  return Object.entries(extra.enchantments ?? {}).every(([name, top]) => {
+  const plainEnchantments = Object.entries(extra.enchantments ?? {}).every(([name, top]) => {
     const enchant = name.toLowerCase();
     return Number(top) <= Math.max(TABLE[enchant] ?? 0, builtIn?.[enchant] ?? 0);
   });
+  if (!plainEnchantments) found.push('enchantments');
+  return found;
+}
+
+/** Whether this copy has no upgrade a buyer pays for. */
+export function isClean(extra) {
+  return Boolean(extra) && upgrades(extra).length === 0;
 }
 
 /**
  * Adds one page's BIN auctions to the running minimums. Returns how many it read.
  * @param clean optional { prices, listings } for copies without upgrades
  * @param run what lasts over all pages: `seen` uuids, so that an auction on two pages counts once, and
- *     `bin` and `unreadable`, how many could be bought and how many of those we could not read
+ *     `bin` and `unreadable`, how many could be bought and how many of those we could not read. `alone` and `petTiers`
+ *     are only for the log: attributes that alone kept a copy from counting as clean, and rarities we do not know
  */
 export function addPage(page, prices, clean, run = newRun()) {
   let read = 0;
@@ -172,7 +176,11 @@ export function addPage(page, prices, clean, run = newRun()) {
     for (const priced of [key, ...petLevelKeys(extra)]) {
       if (!(priced in prices) || each < prices[priced]) prices[priced] = each;
     }
-    if (clean && count === 1 && key === String(extra.id).toUpperCase() && isClean(extra)) {
+    if (key === 'PET') tally(run.petTiers, rawTier(extra));
+    if (clean && count === 1 && key === String(extra.id).toUpperCase()) {
+      const found = upgrades(extra);
+      if (found.length === 1 && key !== 'PET') tally(run.alone, found[0]);
+      if (found.length) continue;
       clean.listings[key] = (clean.listings[key] ?? 0) + 1;
       if (!(key in clean.prices) || each < clean.prices[key]) clean.prices[key] = each;
     }
@@ -180,7 +188,29 @@ export function addPage(page, prices, clean, run = newRun()) {
   return read;
 }
 
-export const newRun = () => ({ seen: new Set(), bin: 0, unreadable: 0 });
+export const newRun = () => ({ seen: new Set(), bin: 0, unreadable: 0, alone: new Map(), petTiers: new Map() });
+
+const tally = (counts, name) => counts.set(name, (counts.get(name) ?? 0) + 1);
+
+/** The rarity as the item says it, for a pet that priceKey could not place. */
+function rawTier(extra) {
+  try {
+    const pet = typeof extra.petInfo === 'string' ? JSON.parse(extra.petInfo) : extra.petInfo;
+    return pet?.tier === undefined ? 'none' : String(pet.tier);
+  } catch {
+    return 'unreadable';
+  }
+}
+
+/** The most common names with their counts in one line. Quoted and cut: they come from item data. */
+const most = (counts, limit) => [...counts].sort((a, b) => b[1] - a[1]).slice(0, limit)
+  .map(([name, count]) => `${JSON.stringify(name.slice(0, 40))} ${count}`).join(', ') || 'none';
+
+/** Lines for the log of a run, which show what the lists above still miss. */
+export function gaps(run) {
+  return [`only this attribute keeps a copy from counting as clean: ${most(run.alone, 20)}`,
+    `rarities of pets without a pet key: ${most(run.petTiers, 20)}`];
+}
 
 /** One decimal, but never 0: a stack of 64 for 1 coin has a price, and the mod reads 0 as "none". */
 const round = (coins) => Math.max(0.1, Math.round(coins * 10) / 10);
@@ -219,14 +249,16 @@ async function main() {
   }
   const faults = refusals({ ...result, clean, stats }, before, Date.now(), process.env.ACCEPT_CHANGES === 'true');
   if (faults.length) {
+    for (const line of gaps(stats)) console.log(line);
     throw new Error(`Not publishing, the old prices stay: ${faults.join('; ')}. If the published prices are right to change `
-      + `this much, start the workflow by hand with accept_changes; after ${COMPARE_FOR / 3_600_000} hours they are no longer compared.`);
+      + `this much, start the workflow by hand with accept_changes; after ${COMPARE_FOR / 3_600_000} hours only an absurd result is refused.`);
   }
   mkdirSync('dist', { recursive: true });
   writeFileSync('dist/lowest_bin.json', JSON.stringify(result));
   writeFileSync('dist/clean_bin.json', JSON.stringify({ updated: result.updated, ...clean }));
   console.log(`${Object.keys(clean.prices).length} items with a copy without upgrades`);
   console.log(`${Object.keys(result.prices).length} prices from ${result.auctions} BIN auctions; ${stats.unreadable} could not be read`);
+  for (const line of gaps(stats)) console.log(line);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main().catch(fail);

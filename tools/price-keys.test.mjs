@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { isClean, petLevelKeys, priceKey } from './lowest-bin.mjs';
+import { addPage, gaps, isClean, newRun, petLevelKeys, priceKey } from './lowest-bin.mjs';
 import { readItemBytes, readNbt } from './nbt.mjs';
 
 const pet = (tier, more = {}) => ({ id: 'PET', petInfo: JSON.stringify({ type: 'BAT', tier, exp: 3e7, ...more }) });
@@ -98,6 +98,25 @@ test('a small packet that unpacks to a huge one is refused', () => {
   assert.throws(() => readItemBytes(bomb), { code: 'ERR_BUFFER_TOO_LARGE' });
   const large = compound(Buffer.from([7]), name('a'), Buffer.from([0, 0x10, 0, 0]), Buffer.alloc(0x100000));
   assert.equal(readItemBytes(gzipSync(large).toString('base64')).a.length, 0x100000);
+});
+
+test('the log shows what alone keeps copies from counting as clean, and unknown pet rarities', () => {
+  const string = (key, value) => Buffer.concat([Buffer.from([8]), name(key), name(value)]);
+  const bytes = (...fields) => gzipSync(compound(Buffer.from([9]), name('i'), Buffer.from([10, 0, 0, 0, 1]),
+    Buffer.from([10]), name('tag'), Buffer.from([10]), name('ExtraAttributes'), ...fields, Buffer.from([0, 0, 0]))).toString('base64');
+  const sale = (...fields) => ({ bin: true, starting_bid: 5, item_bytes: bytes(...fields) });
+  const id = string('id', 'A');
+  const pets = (info) => sale(string('id', 'PET'), string('petInfo', info));
+  const run = newRun();
+  const clean = { prices: {}, listings: {} };
+  addPage({ auctions: [sale(id), sale(id, string('new_thing', 'x')), sale(id, string('new_thing', 'y')),
+    sale(id, string('modifier', 'fabled')), sale(id, string('new_thing', 'x'), string('other', 'y')), sale(id, string('::error::\n::x', '1')),
+    pets('{"type":"BAT","tier":"NEW"}'), pets('{"type":"BAT"}'), pets('{')] }, {}, clean, run);
+  assert.equal(clean.listings.A, 1);
+  const [alone, tiers] = gaps(run);
+  assert.ok(alone.endsWith(': "new_thing" 2, "modifier" 1, "::error::\\n::x" 1'), alone);
+  assert.match(tiers, /: "NEW" 1, "none" 1, "unreadable" 1$/);
+  assert.match(gaps(newRun()).join(), /clean: none,.*: none/);
 });
 
 test('a field called __proto__ stays an ordinary field', () => {

@@ -13,8 +13,12 @@ repository.
 2. CI checks it: `npm ci && npm run validate && npm test`, and pattern overrides with
    `java -cp gson.jar tools/CheckPatterns.java`. Editors that read `$schema` (VS Code) show
    mistakes while you type.
-3. Merge to `main`. The publish workflow signs and releases it; players get it within about
-   10 minutes.
+   The Java pattern tests run only when `GSON_JAR` points to a Gson jar.
+3. Before you add a kill switch or a pattern, check its name against a copy of the mod:
+   `node tools/validate.mjs --mod ../SkyblockUltimate`. It shows how many features or patterns each entry
+   hits and warns about names it does not know.
+4. Merge to `main`. The publish workflow signs and releases it. A merge that touches `datasets/` or
+   `schemas/` reaches players within about 10 minutes.
 
 ## Data sets
 
@@ -62,6 +66,10 @@ on the release `prices` (never marked latest). The mod reads them from `releases
 | `averages.json` | The usual lowest price over 1 day and 3 days (medians) |
 | `history.json` | One value per item and hour for 72 hours. The averages are made from it, and it cannot be collected again |
 
+A copy counts as clean when it has no paid upgrade. Requirements, origin notes, Blacksmith reforges, enchanting table levels
+and a level 1 farming tool do not count as upgrades. The log of each run ends with the attributes that most often are the
+only thing keeping a copy from counting: look there for what the list in `tools/lowest-bin.mjs` still misses.
+
 Price keys are explained in `tools/lowest-bin.mjs` (pets also get `+100` and `+200` keys: the cheapest one at that level or above).
 
 The steps of a run:
@@ -84,7 +92,7 @@ The published prices stay as they were, and the mod shows their age. The page of
 - **Hypixel or GitHub did not answer:** nothing to do, the next run tries again.
 - **"Not publishing, the old prices stay":** the result is very different from the published prices. Look at the numbers in
   the message. If the change is real, start the workflow by hand and tick `accept_changes`. Otherwise it passes on its own
-  once the published prices are 12 hours old.
+  once the published prices are 12 hours old, unless the result is absurd (`ABSURD` in `tools/price-guard.mjs`).
 - **"could not be read" for most auctions:** Hypixel changed its item format. Fix `tools/nbt.mjs`. This never passes on its own.
 - **"The published history.json is damaged":** new prices still go out, but no averages. Repair the file, or delete it from
   the release to start a new history (averages come back after about a day).
@@ -104,3 +112,6 @@ the old one.
 Each push to `main` creates release `data-<sequence>` with `index.json`, `index.json.sig` and
 `bundle.json.gz`. Requires the secret `SBU_DATA_SIGNING_KEY` (create with `node tools/keygen.mjs`);
 without it nothing is published.
+
+New signing key: add it to `MOD_PUBLIC_KEYS` in `tools/lib.mjs` only after a mod release trusts it. To test locally with
+another key, use `node tools/build.mjs --any-key`.

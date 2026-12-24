@@ -150,6 +150,21 @@ test('without a token nothing on the release is changed', async () => {
   assert.ok(state.calls.every((call) => call.startsWith('GET')));
 });
 
+test('a list of files from before the replacement does not make us delete the new ones', async () => {
+  const { api, state } = fakeGithub();
+  // GitHub answers from copies that can be behind: twice we still get the files as they were before the first rename.
+  let before;
+  let left = 2;
+  const behind = { ...api,
+    rename: async (asset, name) => {
+      before ??= state.assets.map((a) => ({ ...a }));
+      await api.rename(asset, name);
+    },
+    assets: async (release) => (before && left-- > 0 ? before : api.assets(release)) };
+  await publish(behind, run(2), quick);
+  assert.deepEqual(live(state), expected(run(2)));
+});
+
 test('a damaged history leaves the published history and averages alone', async () => {
   const { api, state } = fakeGithub();
   await publish(api, new Map([...run(2)].slice(2)), quick);

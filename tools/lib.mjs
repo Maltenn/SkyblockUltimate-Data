@@ -131,26 +131,49 @@ export function publishState(sequence, commit, releases) {
   throw new Error(`${newest.tag} is already published; refusing to publish data-${sequence} from ${commit}`);
 }
 
-/** Parses "1.2.3" (a -suffix is ignored) into a comparable array. */
+/** Parses "1.2.3" or "1.2.3-alpha.4" into { numbers, suffix }; suffix is [] without one. */
 export function parseVersion(text) {
-  const m = /^([0-9]+)\.([0-9]+)\.([0-9]+)/.exec(text);
+  const m = /^([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([0-9A-Za-z.-]+))?$/.exec(text);
   if (!m) throw new Error(`not a version: ${text}`);
-  return [Number(m[1]), Number(m[2]), Number(m[3])];
+  return { numbers: [Number(m[1]), Number(m[2]), Number(m[3])], suffix: m[4]?.split('.') ?? [] };
 }
 
-function compare(a, b) {
-  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
+/** By major.minor.patch alone, as mods up to 0.1.0-alpha.21 compare. */
+function byNumbers(a, b) {
+  for (let i = 0; i < 3; i++) if (a.numbers[i] !== b.numbers[i]) return a.numbers[i] - b.numbers[i];
   return 0;
 }
 
-/** True if two modVersions ranges (since inclusive, until exclusive) share any version. */
-export function rangesOverlap(a = {}, b = {}) {
-  const lo = [a.since, b.since].filter(Boolean).map(parseVersion).sort(compare).pop() ?? [0, 0, 0];
-  const highs = [a.until, b.until].filter(Boolean).map(parseVersion).sort(compare);
-  return highs.length === 0 || compare(lo, highs[0]) < 0;
+/** SemVer order, except that an end without suffix stands before all pre-releases of its number (the mod's VersionRange). */
+function bySuffixToo(a, b) {
+  const numbers = byNumbers(a, b);
+  if (numbers !== 0) return numbers;
+  for (let i = 0; i < Math.min(a.suffix.length, b.suffix.length); i++) {
+    const [x, y] = [a.suffix[i], b.suffix[i]];
+    if (x === y) continue;
+    const [nx, ny] = [/^[0-9]+$/.test(x), /^[0-9]+$/.test(y)];
+    if (nx && ny) return Number(x) - Number(y);
+    if (nx !== ny) return nx ? -1 : 1;
+    return x < y ? -1 : 1;
+  }
+  return a.suffix.length - b.suffix.length;
 }
 
-/** False if the range can never match (until not above since). */
+const ZERO = { numbers: [0, 0, 0], suffix: [] };
+
+/** True if two modVersions ranges (since inclusive, until exclusive) share any version, for new mods or for old ones. */
+export function rangesOverlap(a = {}, b = {}) {
+  return [byNumbers, bySuffixToo].some((compare) => {
+    const lo = [a.since, b.since].filter(Boolean).map(parseVersion).sort(compare).pop() ?? ZERO;
+    const highs = [a.until, b.until].filter(Boolean).map(parseVersion).sort(compare);
+    return highs.length === 0 || compare(lo, highs[0]) < 0;
+  });
+}
+
+/**
+ * False if the range can never match. By the numbers alone: mods up to 0.1.0-alpha.21 ignore suffixes, and one range
+ * whose two ends have the same number makes them refuse the whole file, every other kill switch in it included.
+ */
 export function rangeIsValid(r = {}) {
-  return !(r.since && r.until) || compare(parseVersion(r.since), parseVersion(r.until)) < 0;
+  return !(r.since && r.until) || byNumbers(parseVersion(r.since), parseVersion(r.until)) < 0;
 }

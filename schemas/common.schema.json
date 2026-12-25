@@ -10,9 +10,10 @@
       "maxLength": 128
     },
     "version": {
-      "description": "Mod version, major.minor.patch. A -suffix (for example -SNAPSHOT) is ignored when comparing.",
+      "description": "Mod version, major.minor.patch, with an optional pre-release suffix such as -alpha.7. Without a suffix it stands before all pre-releases of its number. Mods up to 0.1.0-alpha.21 ignore the suffix.",
       "type": "string",
-      "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}$"
+      "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}(-(0|[1-9][0-9]{0,8}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]{0,8}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)){0,9})?$",
+      "maxLength": 64
     },
     "modVersions": {
       "description": "Which mod versions an entry applies to. since is inclusive, until is exclusive. Omit both for every version.",

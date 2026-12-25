@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { build } from './build.mjs';
-import { MOD_PUBLIC_KEYS, publishState, rangesOverlap } from './lib.mjs';
+import { MOD_PUBLIC_KEYS, publishState, rangeIsValid, rangesOverlap } from './lib.mjs';
 import { targetHits, validate } from './validate.mjs';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,6 +65,31 @@ test('version ranges overlap as documented', () => {
   assert.equal(rangesOverlap({ until: '0.2.0' }, { since: '0.2.0' }), false);
   assert.equal(rangesOverlap({ until: '0.2.1' }, { since: '0.2.0' }), true);
   assert.equal(rangesOverlap({}, { since: '9.0.0' }), true);
+});
+
+test('versions with a suffix follow the mod: SemVer order, and an end without one comes before its pre-releases', () => {
+  // Old mods read both as 0.1.0, so these two entries both miss them, and new mods meet at alpha 7: no overlap.
+  assert.equal(rangesOverlap({ until: '0.1.0-alpha.7' }, { since: '0.1.0-alpha.7' }), false);
+  assert.equal(rangesOverlap({ until: '0.1.0-alpha.10' }, { since: '0.1.0-alpha.9' }), true);
+  assert.equal(rangesOverlap({ until: '0.1.0-alpha.7' }, { since: '0.1.0', until: '0.1.1' }), true);
+  assert.equal(rangesOverlap({ until: '0.1.0-alpha.9' }, { since: '0.1.0-alpha.10' }), false);
+});
+
+test('a range inside one number is refused, because released alphas would drop the whole file', () => {
+  assert.equal(rangeIsValid({ since: '0.1.0-alpha.3', until: '0.1.0-alpha.5' }), false);
+  assert.equal(rangeIsValid({ since: '0.1.0', until: '0.1.0-alpha.5' }), false);
+  assert.equal(rangeIsValid({ since: '0.1.0-zzz', until: '0.1.1' }), true);
+});
+
+test('the schema takes a suffix the mod can read and no other', () => {
+  const problems = (until) => {
+    const dir = copyRepo();
+    edit(dir, 'datasets/killswitch/v1/killswitch.json', (j) => j.entries.push(
+      { id: 'k', kind: 'feature', target: 'garden.timer', reason: 'Test', issued: '2026-12-14', modVersions: { until } }));
+    return validate(dir).problems;
+  };
+  assert.deepEqual(problems('0.1.0-alpha.7'), []);
+  for (const bad of ['0.1.0-alpha.05', '0.1.0-my_build', '0.1.0-', '0.1.0+x']) assert.ok(problems(bad).length > 0, bad);
 });
 
 test('the build packs every file and signs the index', () => {
@@ -147,13 +172,13 @@ test('a data set that lost its last file is rejected', () => {
   assert.match(validate(dir).problems.join('\n'), /datasets\/killswitch\/v1: no data file/);
 });
 
-test('version suffixes are rejected, because the mod ignores them', () => {
+test('a range between two alphas of one number is rejected, because released mods ignore suffixes', () => {
   // To the mod 0.1.0-alpha.20 and 0.1.0-alpha.21 are both 0.1.0. A range between them would be empty,
   // which makes the mod refuse the whole data set.
   const modVersions = { since: '0.1.0-alpha.20', until: '0.1.0-alpha.21' };
-  assert.match(problemsWith('killswitch', (j) => j.entries.push({ ...KILL, modVersions })), /must match pattern/);
+  assert.match(problemsWith('killswitch', (j) => j.entries.push({ ...KILL, modVersions })), /higher major.minor.patch/);
   assert.match(problemsWith('killswitch', (j) => j.entries.push({ ...KILL, modVersions: { since: '0.1.0', until: '0.1.0' } })),
-    /until must be above since/);
+    /higher major.minor.patch/);
 });
 
 test('a kill switch target can never be everything', () => {

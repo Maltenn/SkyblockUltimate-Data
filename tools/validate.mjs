@@ -68,7 +68,7 @@ export function validate(root) {
     const modes = new Map();
     for (const { entry, path } of list) {
       if (entry.modVersions && !rangeIsValid(entry.modVersions)) {
-        problems.push(`${path}: ${entry.id ?? entry.key}: modVersions.until must be above since`);
+        problems.push(`${path}: ${entry.id ?? entry.key}: modVersions.until must have a higher major.minor.patch than since (older mods ignore the suffix)`);
       }
       for (const problem of entryProblems(entry)) problems.push(`${path}: ${entry.id ?? entry.key}: ${problem}`);
       if (dataset === 'notices' || dataset === 'killswitch') {

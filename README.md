@@ -29,6 +29,9 @@ repository.
 | `datasets/killswitch/v1` | Switch off a feature or pattern quickly (rule change, crash, wrong output). `target` is an id or a prefix such as `dungeons.*`; limit it with `modVersions` |
 | `datasets/notices/v1` | Tell players something short, for example "update to 0.3.1". Plain text, no links |
 
+`modVersions` takes a suffix: `"until": "0.1.0-alpha.7"` reaches every mod below alpha 7. Mods up to `0.1.0-alpha.21` ignore
+suffixes and take themselves for `0.1.0`, so that entry misses them; how to reach those is in the mod's `docs/data-repo.md`.
+
 Example kill switch entry:
 
 ```json

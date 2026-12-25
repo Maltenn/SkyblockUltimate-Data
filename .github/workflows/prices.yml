@@ -5,6 +5,7 @@
 # history.json, the hourly values it is computed from.
 # clean_bin.json: the lowest BIN of copies without upgrades, and how many are listed.
 # That release is never marked latest, so it never replaces the signed data release.
+# A run that fails leaves the published files as they are (README.md, "When a prices run fails").
 name: prices
 on:
   schedule:
@@ -12,33 +13,51 @@ on:
     # hour and the quarters, so keep off them. The averages allow for the gaps (tools/bin-history.mjs).
     - cron: '11,26,41,56 * * * *'
   workflow_dispatch:
+    inputs:
+      accept_changes:
+        description: Publish even if the prices differ very much from the published ones
+        type: boolean
+        default: false
+# One run at a time, also when one is started by hand: two would swap the same files.
 concurrency:
   group: prices
   cancel-in-progress: false
 permissions:
-  contents: write
+  contents: write # to replace the files on the release; nothing else
 jobs:
   lowest-bin:
+    # A run started by hand on another branch must not publish that branch's prices to players.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # Pinned to a commit: a tag can be moved to other code, and this job may write to the repository.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - run: node tools/lowest-bin.mjs
+      # No npm install: these scripts need nothing but Node.
+      - name: Download what is published now
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/prices-release.mjs download
+      - name: Lowest prices from the auction list
+        env:
+          ACCEPT_CHANGES: ${{ inputs.accept_changes }}
+        run: node tools/lowest-bin.mjs
+      # If the published history is damaged, new prices still go out; history and averages are not touched.
       - name: Hourly history and 1-day / 3-day averages
+        id: history
+        continue-on-error: true
+        run: node tools/bin-history.mjs
+      - name: Replace the files on the prices release
         env:
           GH_TOKEN: ${{ github.token }}
+        run: node tools/prices-release.mjs publish
+      - name: Say that the averages were left out
+        if: steps.history.outcome == 'failure'
         run: |
-          gh release download prices -p history.json -D dist --clobber || echo "no history yet"
-          node tools/bin-history.mjs
-      - name: Upload to the prices release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! gh release view prices >/dev/null 2>&1; then
-            gh release create prices --title "Prices" --latest=false \
-              --notes "Lowest BIN prices, replaced by each run of the prices workflow. Not a data release."
-          fi
-          gh release upload prices dist/lowest_bin.json dist/clean_bin.json dist/averages.json dist/history.json --clobber
+          echo "::error::New prices are published, but not the history and averages. See the step before."
+          exit 1

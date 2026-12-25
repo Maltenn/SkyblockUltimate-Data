@@ -8,9 +8,12 @@
       "modes": [
         "dynamic"
       ],
+      "areas": [
+        "Your Island"
+      ],
       "warp": "home",
-      "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "confirmed": true,
+      "source": "Mode, map name and areas (a partial list) from our recording 2026-12-14-guide-1; /warp home from the Fast Travel menu in recording 2026-12-14-menus."
     },
     {
       "id": "hub",
@@ -20,21 +23,16 @@
       ],
       "areas": [
         "Village",
-        "Forest",
-        "Farm",
+        "Community Center",
+        "Combat Settlement",
         "Graveyard",
-        "Mountain",
-        "Wizard Tower",
-        "Fishing Outpost",
-        "Wilderness",
-        "Ruins",
-        "Carnival",
-        "Museum",
-        "Community Center"
+        "Tavern",
+        "Bazaar Alley",
+        "Forest"
       ],
       "warp": "hub",
-      "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording. Areas from the community wiki Hub page (docs/game/islands-events-mayors.md); the Hub was rebuilt 2026-02-24, so area names need a live check."
+      "confirmed": true,
+      "source": "Mode, map name and areas (a partial list) from our recording 2026-12-14-guide-1; /warp hub from the Fast Travel menu in recording 2026-12-14-menus."
     },
     {
       "id": "garden",
@@ -42,9 +40,12 @@
       "modes": [
         "garden"
       ],
+      "areas": [
+        "The Garden"
+      ],
       "warp": "garden",
-      "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "confirmed": true,
+      "source": "Mode, map name and areas (a partial list) from our recording 2026-12-14-guide-1; /warp garden from the Fast Travel menu in recording 2026-12-14-menus."
     },
     {
       "id": "farming_islands",
@@ -54,7 +55,7 @@
       ],
       "warp": "barn",
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). Warp from the Fast Travel menu in our recording 2026-12-14-menus (\"The Barn - Spawn\")."
     },
     {
       "id": "the_park",
@@ -62,9 +63,14 @@
       "modes": [
         "foraging_1"
       ],
+      "areas": [
+        "Jungle Island",
+        "Savanna Woodland",
+        "Melody's Plateau"
+      ],
       "warp": "park",
-      "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "confirmed": true,
+      "source": "Mode, map name and areas (a partial list) from our recording 2026-12-14-guide-1; /warp park from the Fast Travel menu in recording 2026-12-14-menus."
     },
     {
       "id": "galatea",
@@ -72,9 +78,9 @@
       "modes": [
         "foraging_2"
       ],
-      "warp": "galatea",
+      "warp": "moonglade",
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording. Skyblocker names this mode Moonglade Marsh, the only open part of Galatea."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). Warp from the Fast Travel menu in our recording 2026-12-14-menus. All three call it Moonglade Marsh, the part of Galatea this server holds."
     },
     {
       "id": "torrhus_canyon",
@@ -82,18 +88,19 @@
       "modes": [
         "foraging_3"
       ],
+      "warp": "torrhus",
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). Name and warp from the Fast Travel menu in our recording 2026-12-14-menus."
     },
     {
       "id": "gold_mine",
-      "name": "Gold Mine",
+      "name": "Golemforge",
       "modes": [
         "mining_1"
       ],
-      "warp": "gold",
+      "warp": "golem",
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording. Skyblocker calls this mode Golemforge; the wiki's Fast Travel menu still says Gold Mine. Check the name in game."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). Name and warp from the Fast Travel menu in our recording 2026-12-14-menus. The Gold Mine became the Golemforge in patch 0.28; the id stays."
     },
     {
       "id": "deep_caverns",
@@ -103,7 +110,7 @@
       ],
       "warp": "deep",
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). Name and warp from the Fast Travel menu in our recording 2026-12-14-menus."
     },
     {
       "id": "dwarven_mines",
@@ -113,7 +120,7 @@
       ],
       "warp": "dwarves",
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). Name and warp from the Fast Travel menu in our recording 2026-12-14-menus."
     },
     {
       "id": "crystal_hollows",
@@ -123,7 +130,7 @@
       ],
       "warp": "crystals",
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). Name and warp from the Fast Travel menu in our recording 2026-12-14-menus."
     },
     {
       "id": "glacite_mineshafts",
@@ -132,7 +139,7 @@
         "mineshaft"
       ],
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). Skyblocker doubts that the game reports it."
     },
     {
       "id": "spiders_den",
@@ -142,7 +149,7 @@
       ],
       "warp": "spider",
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). Name and warp from the Fast Travel menu in our recording 2026-12-14-menus."
     },
     {
       "id": "the_end",
@@ -152,7 +159,7 @@
       ],
       "warp": "end",
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). Name and warp from the Fast Travel menu in our recording 2026-12-14-menus."
     },
     {
       "id": "crimson_isle",
@@ -160,9 +167,13 @@
       "modes": [
         "crimson_isle"
       ],
-      "warp": "isle",
-      "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "areas": [
+        "Crimson Isle",
+        "Stronghold"
+      ],
+      "warp": "nether",
+      "confirmed": true,
+      "source": "Mode, map name and areas (a partial list) from our recording 2026-12-14-menus; /warp nether from the Fast Travel menu in recording 2026-12-14-menus."
     },
     {
       "id": "kuudras_hollow",
@@ -171,7 +182,7 @@
         "kuudra"
       ],
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24)."
     },
     {
       "id": "backwater_bayou",
@@ -181,7 +192,7 @@
       ],
       "warp": "bayou",
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). Name and warp from the Fast Travel menu in our recording 2026-12-14-menus."
     },
     {
       "id": "dungeon_hub",
@@ -189,9 +200,12 @@
       "modes": [
         "dungeon_hub"
       ],
+      "areas": [
+        "Dungeon Hub"
+      ],
       "warp": "dungeon_hub",
-      "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "confirmed": true,
+      "source": "Mode, map name and areas (a partial list) from our recording 2026-12-14-guide-1; /warp dungeon_hub from the Fast Travel menu in recording 2026-12-14-menus."
     },
     {
       "id": "dungeon",
@@ -200,7 +214,7 @@
         "dungeon"
       ],
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24)."
     },
     {
       "id": "jerrys_workshop",
@@ -208,9 +222,13 @@
       "modes": [
         "winter"
       ],
+      "areas": [
+        "Jerry's Workshop",
+        "Jerry Pond"
+      ],
       "warp": "jerry",
-      "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "confirmed": true,
+      "source": "Mode, map name and areas (a partial list) from our recording 2026-12-14-guide-1. /warp jerry is not in a recording."
     },
     {
       "id": "the_rift",
@@ -218,9 +236,14 @@
       "modes": [
         "rift"
       ],
+      "areas": [
+        "Wizard Tower",
+        "Wyld Woods",
+        "Enigma's Crib"
+      ],
       "warp": "rift",
-      "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "confirmed": true,
+      "source": "Mode, map name and areas (a partial list) from our recording 2026-12-14-guide-1; /warp rift from the Fast Travel menu in recording 2026-12-14-menus."
     },
     {
       "id": "dark_auction",
@@ -228,9 +251,8 @@
       "modes": [
         "dark_auction"
       ],
-      "warp": "da",
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). No warp: /warp da leads to Sirius' Shack in the Hub (menus recording)."
     },
     {
       "id": "safari",
@@ -239,7 +261,7 @@
         "safari"
       ],
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24)."
     },
     {
       "id": "lotus_atoll",
@@ -247,8 +269,9 @@
       "modes": [
         "lotus_atoll"
       ],
+      "warp": "lotus",
       "confirmed": false,
-      "source": "Mode string from Skyblocker's public Location list (main, 2026-12-14); not yet seen in our own recording."
+      "source": "Mode not in our own recordings; Skyblocker's Location list and SkyHanni-REPO (misc/IslandType.json) both have it (2026-12-24). Name and warp from the Fast Travel menu in our recording 2026-12-14-menus."
     }
   ]
 }

@@ -28,7 +28,7 @@
             "items": { "type": "string", "pattern": "^[a-z0-9_]{1,64}$" }
           },
           "areas": {
-            "description": "Area names inside the island, as the sidebar location line shows them (without the zone symbol).",
+            "description": "Area names inside the island, as the sidebar location line shows them (without the zone symbol). Areas we have seen, not a complete list.",
             "type": "array",
             "maxItems": 200,
             "uniqueItems": true,

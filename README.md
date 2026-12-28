@@ -73,7 +73,11 @@ A copy counts as clean when it has no paid upgrade. Requirements, origin notes, 
 and a level 1 farming tool do not count as upgrades. The log of each run ends with the attributes that most often are the
 only thing keeping a copy from counting: look there for what the list in `tools/lowest-bin.mjs` still misses.
 
-Price keys are explained in `tools/lowest-bin.mjs` (pets also get `+100` and `+200` keys: the cheapest one at that level or above).
+A stack counts per piece, in both lists, and as one listing.
+
+Price keys are explained in `tools/lowest-bin.mjs`. Pets also get `+100` and `+200` keys: the cheapest one at that level or above.
+New Year Cakes also get a key per year (`NEW_YEAR_CAKE;441`) and pets with a skin one per skin (`LION;4@LION_WHITE`). These
+come beside the ordinary key, never instead of it, because older versions of the mod know only that one.
 
 The steps of a run:
 
@@ -102,7 +106,8 @@ The published prices stay as they were, and the mod shows their age. The page of
 
 GitHub switches off the schedule of a public repository
 [after 60 days without activity in it](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
-Prices then stop without a failed run. Turn it on again under Actions, "prices", "Enable workflow".
+Prices then stop without a failed run. Turn it on again under Actions, "prices", "Enable workflow". A daily check in the mod's
+repository (`.github/workflows/prices-watch.yml` there) opens an issue when the published prices are more than a day old.
 
 ## Changing a schema
 

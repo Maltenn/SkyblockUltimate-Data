@@ -6,6 +6,8 @@
 // <NAME>_RUNE;<level>; potions POTION_<NAME>;<level>.
 // Pets at a high level also count towards <TYPE>;<tier index>+100 and, for the dragons that go to
 // level 200, +200: the cheapest pet that is at least that level. The plain pet key stays any level.
+// New Year Cakes also count towards NEW_YEAR_CAKE;<year>, and pets with a skin towards <pet key>@<SKIN> (with
+// +100 and +200 after it as above). The keys without year or skin stay: older mods know only those.
 // Also dist/clean_bin.json, the same for copies without upgrades (isClean), the base of the mod's
 // estimated value: { "updated": <ms>, "prices": { "<id>": <coins> }, "listings": { "<id>": <count> } }
 // Run by .github/workflows/prices.yml. No API key: this endpoint is public.
@@ -48,6 +50,23 @@ export function priceKey(extra) {
     return `POTION_${extra.potion.toUpperCase()};${level(extra.potion_level)}`;
   }
   return id;
+}
+
+/** A year or skin that can stand in a key: item data is not ours, and these become keys in files the mod reads. */
+const SKIN = /^[A-Z0-9_]{1,64}$/;
+
+/** The key for copies just like this one, with the cake's year or the pet's skin. Null for anything else. */
+export function exactKey(extra) {
+  const key = priceKey(extra);
+  if (key === 'NEW_YEAR_CAKE') {
+    const year = level(extra.new_years_cake);
+    return year > 0 ? `${key};${year}` : null;
+  }
+  // Only a pet that priceKey could read has a ";" here.
+  if (!key?.includes(';') || !extra.petInfo) return null;
+  const { skin } = typeof extra.petInfo === 'string' ? JSON.parse(extra.petInfo) : extra.petInfo;
+  const name = typeof skin === 'string' ? skin.toUpperCase() : '';
+  return SKIN.test(name) ? `${key}@${name}` : null;
 }
 
 /** Total pet XP for level 100 by tier (the mod's pet-xp.txt); tiers above LEGENDARY use its curve. */
@@ -173,11 +192,14 @@ export function addPage(page, prices, clean, run = newRun()) {
     if (!Number.isSafeInteger(auction.starting_bid) || auction.starting_bid <= 0) continue;
     const each = auction.starting_bid / count;
     read++;
-    for (const priced of [key, ...petLevelKeys(extra)]) {
+    const levels = petLevelKeys(extra);
+    const exact = exactKey(extra);
+    const same = exact ? [exact, ...levels.map((k) => exact + k.slice(key.length))] : [];
+    for (const priced of [key, ...levels, ...same]) {
       if (!(priced in prices) || each < prices[priced]) prices[priced] = each;
     }
     if (key === 'PET') tally(run.petTiers, rawTier(extra));
-    if (clean && count === 1 && key === String(extra.id).toUpperCase()) {
+    if (clean && key === String(extra.id).toUpperCase()) {
       const found = upgrades(extra);
       if (found.length === 1 && key !== 'PET') tally(run.alone, found[0]);
       if (found.length) continue;

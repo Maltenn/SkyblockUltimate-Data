@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { addPage, isClean, petLevelKeys, priceKey } from './lowest-bin.mjs';
+import { addPage, exactKey, isClean, petLevelKeys, priceKey } from './lowest-bin.mjs';
 import { readNbt } from './nbt.mjs';
 
 // A tiny NBT writer for the tests: enough for compounds, lists of compounds, strings, bytes, ints.
@@ -99,7 +99,35 @@ test('copies without upgrades are counted apart', () => {
       { bin: true, starting_bid: 64, item_bytes: itemBytes({ id: 'ENCHANTED_DIAMOND' }, 64) }],
   }, prices, clean);
   assert.equal(prices.HYPERION, 900);
-  assert.deepEqual(clean, { prices: { HYPERION: 1000 }, listings: { HYPERION: 2 } });
+  assert.deepEqual(clean, { prices: { HYPERION: 1000, ENCHANTED_DIAMOND: 1 }, listings: { HYPERION: 2, ENCHANTED_DIAMOND: 1 } });
+});
+
+test('a stack counts per piece in both lists, as one listing', () => {
+  const prices = {};
+  const clean = { prices: {}, listings: {} };
+  const bag = (starting_bid, count) => ({ bin: true, starting_bid, item_bytes: itemBytes({ id: 'SEAL_TREAT_BAG' }, count) });
+  addPage({ auctions: [bag(30_000_000, 1), bag(11_700_000, 10)] }, prices, clean);
+  assert.deepEqual(prices, { SEAL_TREAT_BAG: 1_170_000 });
+  assert.deepEqual(clean, { prices: { SEAL_TREAT_BAG: 1_170_000 }, listings: { SEAL_TREAT_BAG: 2 } });
+});
+
+test('New Year Cakes have a price per year, beside the one of any year', () => {
+  const prices = {};
+  const cake = (starting_bid, year) => ({ bin: true, starting_bid, item_bytes: itemBytes({ id: 'NEW_YEAR_CAKE', new_years_cake: year }) });
+  addPage({ auctions: [cake(900, 12), cake(300, 441), cake(800, 12)] }, prices);
+  assert.deepEqual(prices, { NEW_YEAR_CAKE: 300, 'NEW_YEAR_CAKE;12': 800, 'NEW_YEAR_CAKE;441': 300 });
+  assert.equal(exactKey({ id: 'NEW_YEAR_CAKE' }), null);
+  assert.equal(exactKey({ id: 'HYPERION', new_years_cake: 5 }), null);
+});
+
+test('pets with a skin have a price per skin, beside the one of any copy', () => {
+  const prices = {};
+  const sale = (starting_bid, exp, more) => ({ bin: true, starting_bid, item_bytes: itemBytes(pet('LION', 'LEGENDARY', exp, more)) });
+  addPage({ auctions: [sale(500, 0), sale(5000, 0, { skin: 'LION_WHITE' }), sale(9000, 3e7, { skin: 'lion_white' })] }, prices);
+  assert.deepEqual(prices, { 'LION;4': 500, 'LION;4@LION_WHITE': 5000, 'LION;4+100': 9000, 'LION;4@LION_WHITE+100': 9000 });
+  for (const skin of [null, '', 7, 'A;B', 'x'.repeat(65)]) assert.equal(exactKey(pet('LION', 'LEGENDARY', 0, { skin })), null);
+  assert.equal(exactKey({ id: 'ODD', petInfo: '{' }), null);
+  assert.equal(exactKey(pet('LION', 'UNHEARD_OF', 0, { skin: 'LION_WHITE' })), null);
 });
 
 test('what counts as an upgrade', () => {

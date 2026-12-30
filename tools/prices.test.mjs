@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { addPage, exactKey, isClean, petLevelKeys, priceKey } from './lowest-bin.mjs';
+import { addPage, exactKey, isClean, petLevelKeys, priceKey, upgradeKeys } from './lowest-bin.mjs';
 import { readNbt } from './nbt.mjs';
 
 // A tiny NBT writer for the tests: enough for compounds, lists of compounds, strings, bytes, ints.
@@ -128,6 +128,21 @@ test('pets with a skin have a price per skin, beside the one of any copy', () =>
   for (const skin of [null, '', 7, 'A;B', 'x'.repeat(65)]) assert.equal(exactKey(pet('LION', 'LEGENDARY', 0, { skin })), null);
   assert.equal(exactKey({ id: 'ODD', petInfo: '{' }), null);
   assert.equal(exactKey(pet('LION', 'UNHEARD_OF', 0, { skin: 'LION_WHITE' })), null);
+});
+
+test('recombobulated and starred copies have prices of their own, beside the one of any copy', () => {
+  const prices = {};
+  const orb = (starting_bid, more) => ({ bin: true, starting_bid, item_bytes: itemBytes({ id: 'REAPER_ORB', ...more }) });
+  addPage({ auctions: [orb(508), orb(689, { rarity_upgrades: 1 }), orb(656, { rarity_upgrades: 1 })] }, prices);
+  assert.deepEqual(prices, { REAPER_ORB: 508, 'REAPER_ORB+RECOMB': 656 });
+  assert.deepEqual(upgradeKeys({ id: 'A', upgrade_level: 10, rarity_upgrades: 1 }),
+    ['A+RECOMB', 'A+5STAR', 'A+5STAR+RECOMB', 'A+10STAR', 'A+10STAR+RECOMB']);
+  assert.deepEqual(upgradeKeys({ id: 'A', dungeon_item_level: 7 }), ['A+5STAR']);
+  for (const extra of [{}, { id: 'A' }, { id: 'A', upgrade_level: 4, rarity_upgrades: 0 }, { id: 'A', upgrade_level: '7b' },
+    { ...pet('BAT', 'LEGENDARY', 0), rarity_upgrades: 1 },
+    { id: 'ENCHANTED_BOOK', enchantments: { growth: 5 }, rarity_upgrades: 1 }]) {
+    assert.deepEqual(upgradeKeys(extra), []);
+  }
 });
 
 test('what counts as an upgrade', () => {

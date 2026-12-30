@@ -8,6 +8,8 @@
 // level 200, +200: the cheapest pet that is at least that level. The plain pet key stays any level.
 // New Year Cakes also count towards NEW_YEAR_CAKE;<year>, and pets with a skin towards <pet key>@<SKIN> (with
 // +100 and +200 after it as above). The keys without year or skin stay: older mods know only those.
+// Copies with a Recombobulator also count towards <id>+RECOMB, with five or ten stars towards <id>+5STAR and
+// <id>+10STAR, with both towards <id>+5STAR+RECOMB: the cheapest copy that has at least that much.
 // Also dist/clean_bin.json, the same for copies without upgrades (isClean), the base of the mod's
 // estimated value: { "updated": <ms>, "prices": { "<id>": <coins> }, "listings": { "<id>": <count> } }
 // Run by .github/workflows/prices.yml. No API key: this endpoint is public.
@@ -92,6 +94,22 @@ export function petLevelKeys(extra) {
   // Bingo pets level on the common curve at every tier.
   if (exp >= LEVEL_100_XP[type === 'BINGO' ? 0 : Math.min(tier, 4)]) keys.push(`${base}+100`);
   if (LEVEL_200_PETS.has(type) && exp >= LEVEL_200_XP) keys.push(`${base}+200`);
+  return keys;
+}
+
+/** The extra price keys of a copy with a Recombobulator or many stars. Empty for anything else, pets and books included. */
+export function upgradeKeys(extra) {
+  const id = priceKey(extra);
+  if (!id || extra.petInfo || id !== extra.id.toUpperCase()) return [];
+  // The stars as the mod reads them (ItemReader.java): the newer field, else the older one.
+  const count = level(extra.upgrade_level) || level(extra.dungeon_item_level);
+  const recombobulated = level(extra.rarity_upgrades) > 0;
+  const keys = recombobulated ? [`${id}+RECOMB`] : [];
+  for (const stars of [5, 10]) {
+    if (count < stars) continue;
+    keys.push(`${id}+${stars}STAR`);
+    if (recombobulated) keys.push(`${id}+${stars}STAR+RECOMB`);
+  }
   return keys;
 }
 
@@ -195,7 +213,7 @@ export function addPage(page, prices, clean, run = newRun()) {
     const levels = petLevelKeys(extra);
     const exact = exactKey(extra);
     const same = exact ? [exact, ...levels.map((k) => exact + k.slice(key.length))] : [];
-    for (const priced of [key, ...levels, ...same]) {
+    for (const priced of [key, ...levels, ...same, ...upgradeKeys(extra)]) {
       if (!(priced in prices) || each < prices[priced]) prices[priced] = each;
     }
     if (key === 'PET') tally(run.petTiers, rawTier(extra));
